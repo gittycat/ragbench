@@ -6,7 +6,7 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     # Published on localhost only: the default stack has no login. The aws and
-    # server overlays set their own.
+    # server overlays set their own; put a login in front before publishing it.
     ports:
       - "127.0.0.1:8000:3000"
     environment:

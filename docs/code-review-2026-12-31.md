@@ -29,8 +29,8 @@ Checks run before any change: rag_server unit tests 214 passed, 2 skipped, 1 xfa
   16,000 tokens in place of the default 512. Checked offline, never with a paid call.
 - Claude chat models get the same 16,000-token limit. Checked offline only.
 - Claude Sonnet 5 is priced at the published $2/$10. Costs saved by older eval runs keep the old rate.
-- All published ports, Postgres included, listen on `127.0.0.1` only. The AWS and cloud overlays
-  still publish the web app.
+- All published ports, Postgres included, listen on `127.0.0.1` only. Only the AWS overlay
+  still publishes the web app, for its load balancer.
 - Uploaded files are stored under their base name. Folder uploads can now be downloaded too.
 - `just test-integration` could never pass: it looked for TEI on `localhost:8080`. The 22 tests that
   make no paid call now pass. The ones that ask the LLM, and the slow ones, have not been run.
