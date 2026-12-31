@@ -135,8 +135,8 @@ def main():
         "--tier",
         type=str,
         choices=["generation", "end_to_end"],
-        default="end_to_end",
-        help="Evaluation tier: generation (inject context, no ingestion) or end_to_end (full pipeline)",
+        help="Evaluation tier: generation (inject context, no ingestion) or end_to_end (full pipeline). "
+        "Defaults to the --config file's tier, or end_to_end",
     )
     eval_parser.add_argument(
         "--retrieval-only",
@@ -369,13 +369,19 @@ def cmd_eval(args):
     print()
 
     # Load config from file or build from args
-    tier = EvalTier(args.tier)
+    tier = EvalTier(args.tier or EvalTier.END_TO_END)
 
     if args.config:
-        config = EvalConfig.from_yaml(args.config)
-        # CLI --tier overrides YAML tier
-        config.tier = tier
+        try:
+            config = EvalConfig.from_yaml(
+                args.config, tier=EvalTier(args.tier) if args.tier else None
+            )
+        except ValueError as e:
+            print(f"\nERROR: {e}")
+            sys.exit(1)
         print(f"Loaded config from: {args.config}")
+        if args.no_judge:
+            config.judge.enabled = False
         if args.no_judge_cache:
             config.cache.judge = False
         if args.cache_queries:

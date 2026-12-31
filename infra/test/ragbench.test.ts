@@ -94,6 +94,14 @@ describe('RagbenchLlmStack', () => {
     expect(template).toContain('Qwen/Qwen3.8-27B-FP8');
   });
 
+  test('each docker run names the vLLM image straight after its options', () => {
+    const { llm } = synth();
+    // Undo the JSON escaping, then join shell line continuations.
+    const script = JSON.stringify(llm.toJSON()).replace(/\\\\\\n/g, ' ').replace(/ +/g, ' ');
+    expect(script).toMatch(/-p 8000:8000 vllm\/vllm-openai\S* --model Qwen\/Qwen3\.5-9B/);
+    expect(script).toMatch(/-p 8001:8001 vllm\/vllm-openai\S* --model Qwen\/Qwen3\.8-27B-FP8/);
+  });
+
   test('uses a disposable encrypted 100 GiB root volume for cold model pulls', () => {
     const { llm } = synth();
     llm.hasResourceProperties('AWS::EC2::LaunchTemplate', {

@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from evals.config import (
     DatasetName,
+    EvalConfig as RunEvalConfig,
     EvalTier,
     classify_eval_content,
     eval_content_is_public,
@@ -386,3 +387,38 @@ def test_data_policy_defaults_are_closed():
     assert policy.public_datasets == set(DEFAULT_PUBLIC_DATASETS)
     assert "golden" not in policy.public_datasets
     assert ExecutionBoundary.THIRD_PARTY not in policy.allowed_judge_boundaries
+
+
+# --- judges defined in a --config file --------------------------------------
+
+
+THIRD_PARTY_JUDGE_YAML = """
+judge:
+  provider: openai
+  model: gpt-5.2
+  execution_boundary: third_party
+"""
+
+
+def test_yaml_judge_is_gated(tmp_path):
+    path = tmp_path / "eval.yml"
+    path.write_text("datasets: [golden]\ntier: generation\n" + THIRD_PARTY_JUDGE_YAML)
+    with pytest.raises(ValueError, match="does not permit"):
+        RunEvalConfig.from_yaml(path)
+
+
+def test_yaml_judge_is_gated_on_the_overriding_tier(tmp_path):
+    path = tmp_path / "eval.yml"
+    path.write_text("datasets: [ragbench]\ntier: generation\n" + THIRD_PARTY_JUDGE_YAML)
+
+    assert RunEvalConfig.from_yaml(path).judge.model == "gpt-5.2"
+    with pytest.raises(ValueError, match="does not permit"):
+        RunEvalConfig.from_yaml(path, tier=EvalTier.END_TO_END)
+
+
+def test_disabled_yaml_judge_is_not_gated(tmp_path):
+    path = tmp_path / "eval.yml"
+    path.write_text(
+        "datasets: [golden]\ntier: generation\n" + THIRD_PARTY_JUDGE_YAML + "  enabled: false\n"
+    )
+    assert RunEvalConfig.from_yaml(path).judge.enabled is False

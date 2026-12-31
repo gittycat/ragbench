@@ -318,6 +318,22 @@ def resolve_judge_config(
     )
 
 
+def _enforce_judge_gate(judge: JudgeConfig, datasets: Sequence[DatasetName], tier: EvalTier) -> None:
+    from infrastructure.config.models_config import (
+        ExecutionBoundary,
+        enforce_judge_boundary,
+        get_models_config,
+    )
+
+    policy = get_models_config().data_policy
+    enforce_judge_boundary(
+        ExecutionBoundary(judge.execution_boundary) if judge.execution_boundary else None,
+        policy,
+        f"{judge.provider}/{judge.model}",
+        content_privacy=classify_eval_content(datasets, tier, policy),
+    )
+
+
 @dataclass
 class EvalConfig:
     """Complete evaluation configuration.
@@ -419,8 +435,8 @@ class EvalConfig:
         }
 
     @classmethod
-    def from_yaml(cls, path: Path | str) -> "EvalConfig":
-        """Load configuration from a YAML file."""
+    def from_yaml(cls, path: Path | str, tier: EvalTier | None = None) -> "EvalConfig":
+        """Load configuration from a YAML file. `tier` overrides the file's tier."""
         path = Path(path)
         with open(path) as f:
             data = yaml.safe_load(f)
@@ -439,11 +455,15 @@ class EvalConfig:
             scoring.weights = weights
             data["scoring"] = scoring
 
-        # Normalize tier from string
-        if "tier" in data and isinstance(data["tier"], str):
-            data["tier"] = EvalTier(data["tier"])
+        # Applied before construction: the judge gate depends on the tier.
+        if tier is not None:
+            data["tier"] = tier
 
-        return cls(**data)
+        config = cls(**data)
+        # A judge defined in the file has not been through resolve_judge_config().
+        if "judge" in data and config.judge.enabled:
+            _enforce_judge_gate(config.judge, config.datasets, config.tier)
+        return config
 
     def to_yaml(self, path: Path | str) -> None:
         """Save configuration to a YAML file."""

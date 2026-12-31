@@ -25,6 +25,15 @@ async def get_settings():
 @router.patch("/settings", response_model=SettingsResponse)
 async def update_settings(body: SettingsUpdate):
     """Update settings. Writes to config.yml so both rag-server and worker pick up changes."""
+    current = get_models_config().chunking
+    chunk_size = current.chunk_size if body.chunk_size is None else body.chunk_size
+    chunk_overlap = current.chunk_overlap if body.chunk_overlap is None else body.chunk_overlap
+    if chunk_overlap >= chunk_size:
+        raise HTTPException(
+            status_code=400,
+            detail=f"chunk_overlap ({chunk_overlap}) must be smaller than chunk_size ({chunk_size})",
+        )
+
     try:
         if body.contextual_retrieval_enabled is not None:
             update_config_file(

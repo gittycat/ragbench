@@ -706,29 +706,10 @@ class ModelsConfig(BaseModel):
                 f"Active reranker model '{reranker_key}' not found in models.reranker definitions"
             )
 
-        # Copy retrieval settings unchanged
-        if "retrieval" in data:
-            resolved["retrieval"] = data["retrieval"]
-
-        # Copy vector store settings unchanged
-        if "vector_store" in data:
-            resolved["vector_store"] = data["vector_store"]
-
-        # Copy database pool settings unchanged
-        if "database" in data:
-            resolved["database"] = data["database"]
-
-        # Copy prompts unchanged
-        if "prompts" in data:
-            resolved["prompts"] = data["prompts"]
-
-        # Copy PII settings unchanged
-        if "pii" in data:
-            resolved["pii"] = data["pii"]
-
-        # Copy data-policy settings unchanged
-        if "data_policy" in data:
-            resolved["data_policy"] = data["data_policy"]
+        # Every other section is passed through unchanged.
+        for section, value in data.items():
+            if section not in {"models", "active"} and section not in resolved:
+                resolved[section] = value
 
         return resolved
 

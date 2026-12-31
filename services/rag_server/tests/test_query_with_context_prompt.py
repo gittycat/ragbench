@@ -87,3 +87,31 @@ def test_a_brace_in_the_passage_text_does_not_break_prompt_assembly():
         query_rag_with_context("What does the config use?", passages)
 
     assert "{a: 1}" in _sent_messages(llm)[0].content
+
+
+def test_pii_is_masked_on_the_way_out_and_restored_in_the_answer():
+    from infrastructure.config.models_config import PiiConfig
+    from infrastructure.pii.service import reset_pii_service
+
+    config = PiiConfig(enabled=True)
+    llm = MagicMock()
+
+    def reply(messages):
+        response = MagicMock()
+        response.message.content = "The agreement was with [[[PERSON_0]]]."
+        return response
+
+    llm.chat.side_effect = reply
+    reset_pii_service()
+    with patch("pipelines.inference.Settings") as settings, patch(
+        "pipelines.inference.get_pii_config", return_value=config
+    ), patch("infrastructure.pii.service.get_pii_config", return_value=config):
+        settings.llm = llm
+        result = query_rag_with_context(
+            "What did John Smith agree to?",
+            [{"text": "The terms were agreed with John Smith.", "doc_id": "doc1"}],
+        )
+    reset_pii_service()
+
+    assert all("John Smith" not in message.content for message in _sent_messages(llm))
+    assert result["answer"] == "The agreement was with John Smith."

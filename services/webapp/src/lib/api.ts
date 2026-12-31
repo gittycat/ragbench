@@ -442,6 +442,9 @@ export async function* streamQuery(
 	const reader = response.body.getReader();
 	const decoder = new TextDecoder();
 	let buffer = '';
+	// Kept across reads: one event can arrive in several network chunks.
+	let currentEvent: SSEEventType | null = null;
+	let currentData = '';
 
 	try {
 		while (true) {
@@ -453,9 +456,6 @@ export async function* streamQuery(
 			// Parse SSE events from buffer
 			const lines = buffer.split('\n');
 			buffer = lines.pop() || ''; // Keep incomplete line in buffer
-
-			let currentEvent: SSEEventType | null = null;
-			let currentData = '';
 
 			for (const line of lines) {
 				if (line.startsWith('event: ')) {

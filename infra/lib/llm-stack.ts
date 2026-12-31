@@ -70,7 +70,7 @@ export class RagbenchLlmStack extends cdk.Stack {
         `--gpu-memory-utilization ${INFERENCE_GPU_MEMORY_UTILIZATION}`,
         '--quantization fp8',
         '--language-model-only',
-      ].join(' \\\n+  '),
+      ].join(' \\\n  '),
       [
         'docker run -d --name ragbench-judge --restart unless-stopped --gpus all -p 8001:8001',
         VLLM_IMAGE,
@@ -79,7 +79,7 @@ export class RagbenchLlmStack extends cdk.Stack {
         `--served-model-name ${JUDGE_MODEL}`,
         `--gpu-memory-utilization ${JUDGE_GPU_MEMORY_UTILIZATION}`,
         '--language-model-only',
-      ].join(' \\\n+  '),
+      ].join(' \\\n  '),
       // A first boot downloads about 50 GB of weights. The stack intentionally
       // does not retain a volume or GPU AMI: it is used one or two times a
       // month, and the accepted cold-start budget is under 30 minutes.

@@ -8,11 +8,12 @@ from typing import Any
 
 from llama_index.core import Settings
 from llama_index.core.retrievers import BaseRetriever
-from llama_index.core.schema import NodeWithScore, QueryBundle, TextNode
+from llama_index.core.schema import NodeWithScore, QueryBundle
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from infrastructure.database.postgres import get_session
+from infrastructure.search.nodes import row_to_node
 
 logger = logging.getLogger(__name__)
 
@@ -261,37 +262,9 @@ class PgVectorRetriever(BaseRetriever):
 
         _record_success()
 
-        nodes_with_scores = []
-        for row in rows:
-            # Build metadata dict — must match PgSearchBM25Retriever exactly so
-            # fused results carry identical metadata regardless of which
-            # retriever surfaced them first.
-            metadata = dict(row.metadata) if row.metadata else {}
-            metadata.update({
-                "document_id": str(row.document_id),
-                "chunk_index": row.chunk_index,
-                "file_name": row.file_name,
-                "file_type": row.file_type,
-                "path": row.file_path,
-                "file_size_bytes": row.file_size_bytes,
-                "file_hash": row.file_hash,
-                "uploaded_at": row.uploaded_at.isoformat() if row.uploaded_at else None,
-                "source_locator": (
-                    dict(source_locator) if (source_locator := getattr(row, "source_locator", None)) else None
-                ),
-            })
-
-            # id_ MUST be byte-identical to PgSearchBM25Retriever's — RRF fusion
-            # dedupes on node_id, so any divergence double-counts every result.
-            node = TextNode(
-                id_=f"{row.document_id}-chunk-{row.chunk_index}",
-                text=row.content,
-                metadata=metadata,
-            )
-
-            nodes_with_scores.append(
-                NodeWithScore(node=node, score=float(row.similarity))
-            )
+        nodes_with_scores = [
+            NodeWithScore(node=row_to_node(row), score=float(row.similarity)) for row in rows
+        ]
 
         logger.debug(f"[VECTOR] Found {len(nodes_with_scores)} results")
         return nodes_with_scores

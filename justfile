@@ -544,7 +544,7 @@ llm-up:
 
     # The stack is not present unless this context flag is supplied. This is a
     # cost guard, not a convenience flag: `cdk deploy --all` cannot create it.
-    cd infra && npx cdk deploy "$STACK" -c llmStack=true --require-approval never
+    cd infra && npx cdk deploy RagbenchLlmStack -c llmStack=true --require-approval never
     cd - > /dev/null
 
     # User data publishes only after BOTH models answer /health. A cold boot
@@ -569,65 +569,72 @@ llm-up:
         exit 1
     fi
 
-    INFERENCE_URL="http://${INFERENCE_ENDPOINT}:8000/v1"
-    JUDGE_URL="http://${JUDGE_ENDPOINT}:8001/v1"
+    just _llm-set-endpoints "http://${INFERENCE_ENDPOINT}:8000/v1" "http://${JUDGE_ENDPOINT}:8001/v1"
+
+# Rewrite both vLLM base_urls in the demo instance's config.yml over SSM
+[private]
+_llm-set-endpoints INFERENCE_URL JUDGE_URL:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    AWS_REGION="${AWS_REGION:-ap-southeast-2}"
     DEMO_STACK=RagbenchDemoStack
-    [ "$ENV_NAME" = "demo" ] || DEMO_STACK="RagbenchDemoStack-${ENV_NAME}"
-    DEMO_INSTANCE_ID="$(aws cloudformation describe-stacks --stack-name "$DEMO_STACK" \
+    [ "${AWS_ENV:?no environment selected}" = "demo" ] || DEMO_STACK="RagbenchDemoStack-${AWS_ENV}"
+    INSTANCE_ID="$(aws cloudformation describe-stacks --region "$AWS_REGION" --stack-name "$DEMO_STACK" \
         --query "Stacks[0].Outputs[?OutputKey=='InstanceId'].OutputValue" --output text)"
-    if [ -z "$DEMO_INSTANCE_ID" ] || [ "$DEMO_INSTANCE_ID" = "None" ]; then
+    if [ -z "$INSTANCE_ID" ] || [ "$INSTANCE_ID" = "None" ]; then
         echo "ERROR: ${DEMO_STACK} has no running demo instance to configure." >&2
         exit 1
     fi
 
-    # The app's bind-mounted config lives on the demo EC2 instance, not in the
-    # operator checkout. Run a narrow, backup-and-restore rewrite there through
-    # SSM Run Command. This is remote administration only, never an endpoint or
-    # tunnel from a laptop to vLLM.
-    REMOTE_COMMAND="cd /opt/ragbench; cp config.yml config.yml.bak; if ! sed -i '/qwen35-9b:/,/execution_boundary: customer_managed/ s|base_url: .*|base_url: ${INFERENCE_URL}|' config.yml || ! sed -i '/qwen38-27b-judge:/,/execution_boundary: customer_managed/ s|base_url: .*|base_url: ${JUDGE_URL}|' config.yml || ! grep -q 'base_url: ${INFERENCE_URL}' config.yml || ! grep -q 'base_url: ${JUDGE_URL}' config.yml; then mv config.yml.bak config.yml; exit 1; fi; rm -f config.yml.bak"
-    COMMAND_ID="$(aws ssm send-command --document-name AWS-RunShellScript --instance-ids "$DEMO_INSTANCE_ID" \
-        --parameters "commands=${REMOTE_COMMAND}" --comment 'Configure private RAGBench vLLM endpoints' \
-        --query 'Command.CommandId' --output text)"
-    if ! aws ssm wait command-executed --command-id "$COMMAND_ID" --instance-id "$DEMO_INSTANCE_ID"; then
-        aws ssm get-command-invocation --command-id "$COMMAND_ID" --instance-id "$DEMO_INSTANCE_ID" \
+    # Written with `>` rather than `sed -i`: config.yml is bind-mounted as a single
+    # file, and replacing its inode would leave the containers reading the old one.
+    REMOTE_COMMAND="cd /opt/ragbench && cp config.yml config.yml.bak || exit 1
+    sed -e '/qwen35-9b:/,/execution_boundary:/ s|base_url: .*|base_url: {{INFERENCE_URL}}|' \
+        -e '/qwen38-27b-judge:/,/execution_boundary:/ s|base_url: .*|base_url: {{JUDGE_URL}}|' \
+        config.yml.bak > config.yml
+    if ! grep -A 5 'qwen35-9b:' config.yml | grep -qF 'base_url: {{INFERENCE_URL}}' \
+        || ! grep -A 5 'qwen38-27b-judge:' config.yml | grep -qF 'base_url: {{JUDGE_URL}}'; then
+        cat config.yml.bak > config.yml
+        exit 1
+    fi
+    rm -f config.yml.bak"
+    # JSON, because the CLI's key=value shorthand cannot carry quotes or commas.
+    PARAMETERS="$(python3 -c 'import json, sys; print(json.dumps({"commands": [sys.argv[1]]}))' "$REMOTE_COMMAND")"
+    COMMAND_ID="$(aws ssm send-command --region "$AWS_REGION" --document-name AWS-RunShellScript \
+        --instance-ids "$INSTANCE_ID" --parameters "$PARAMETERS" \
+        --comment 'Set RAGBench vLLM endpoints' --query 'Command.CommandId' --output text)"
+    if ! aws ssm wait command-executed --region "$AWS_REGION" --command-id "$COMMAND_ID" --instance-id "$INSTANCE_ID"; then
+        aws ssm get-command-invocation --region "$AWS_REGION" --command-id "$COMMAND_ID" --instance-id "$INSTANCE_ID" \
             --query '[Status,StandardErrorContent]' --output text >&2 || true
         exit 1
     fi
-    echo "Inference endpoint: ${INFERENCE_URL}"
-    echo "Judge endpoint: ${JUDGE_URL}"
+    echo "Inference endpoint: {{INFERENCE_URL}}"
+    echo "Judge endpoint: {{JUDGE_URL}}"
 
-# Restore inactive Mode B entries to an explicit non-routable placeholder, then
-# terminate the billed GPU instance. No laptop-to-AWS path is ever created.
+# Terminate the billed GPU instance and point the demo's vLLM entries back at a
+# non-routable placeholder.
 [group('aws')]
 llm-down:
     #!/usr/bin/env bash
     set -euo pipefail
+    AWS_REGION="${AWS_REGION:-ap-southeast-2}"
     ENV_NAME="${AWS_ENV:-}"
     if [ -z "$ENV_NAME" ]; then
         echo "ERROR: no environment selected. Run 'setenv <dev|staging|demo|prod>'." >&2
         exit 1
     fi
-    STACK=RagbenchLlmStack
-    [ "$ENV_NAME" = "demo" ] || STACK="RagbenchLlmStack-${ENV_NAME}"
 
-    DEMO_STACK=RagbenchDemoStack
-    [ "$ENV_NAME" = "demo" ] || DEMO_STACK="RagbenchDemoStack-${ENV_NAME}"
-    DEMO_INSTANCE_ID="$(aws cloudformation describe-stacks --stack-name "$DEMO_STACK" \
-        --query "Stacks[0].Outputs[?OutputKey=='InstanceId'].OutputValue" --output text)"
-    if [ -z "$DEMO_INSTANCE_ID" ] || [ "$DEMO_INSTANCE_ID" = "None" ]; then
-        echo "ERROR: ${DEMO_STACK} has no running demo instance to restore." >&2
-        exit 1
-    fi
-    REMOTE_COMMAND="cd /opt/ragbench; cp config.yml config.yml.bak; if ! sed -i '/qwen35-9b:/,/execution_boundary: customer_managed/ s|base_url: .*|base_url: http://unconfigured-private-vllm.invalid/v1|' config.yml || ! sed -i '/qwen38-27b-judge:/,/execution_boundary: customer_managed/ s|base_url: .*|base_url: http://unconfigured-private-vllm.invalid/v1|' config.yml || ! grep -A 5 'qwen35-9b:' config.yml | grep -q 'base_url: http://unconfigured-private-vllm.invalid/v1' || ! grep -A 5 'qwen38-27b-judge:' config.yml | grep -q 'base_url: http://unconfigured-private-vllm.invalid/v1'; then mv config.yml.bak config.yml; exit 1; fi; rm -f config.yml.bak"
-    COMMAND_ID="$(aws ssm send-command --document-name AWS-RunShellScript --instance-ids "$DEMO_INSTANCE_ID" \
-        --parameters "commands=${REMOTE_COMMAND}" --comment 'Restore inactive RAGBench vLLM endpoints' \
-        --query 'Command.CommandId' --output text)"
-    if ! aws ssm wait command-executed --command-id "$COMMAND_ID" --instance-id "$DEMO_INSTANCE_ID"; then
-        aws ssm get-command-invocation --command-id "$COMMAND_ID" --instance-id "$DEMO_INSTANCE_ID" \
-            --query '[Status,StandardErrorContent]' --output text >&2 || true
-        exit 1
-    fi
-    cd infra && npx cdk destroy "$STACK" -c llmStack=true --force
+    # Destroy first, so that nothing below can leave the GPU running.
+    (cd infra && npx cdk destroy RagbenchLlmStack -c llmStack=true --force)
+
+    # Written by user data, not CloudFormation. Left behind, the next llm-up would
+    # read this instance's address.
+    aws ssm delete-parameters --region "$AWS_REGION" \
+        --names "/ragbench/${ENV_NAME}/llm-endpoint" "/ragbench/${ENV_NAME}/judge-endpoint" > /dev/null
+
+    PLACEHOLDER=http://unconfigured-private-vllm.invalid/v1
+    just _llm-set-endpoints "$PLACEHOLDER" "$PLACEHOLDER" \
+        || echo "WARNING: GPU stack destroyed, but the demo instance's config.yml was not reset." >&2
 
 # Convert measured aggregate vLLM throughput into the explicit price mapping
 # accepted by rag-server and evals. Use the rate actually paid (spot or

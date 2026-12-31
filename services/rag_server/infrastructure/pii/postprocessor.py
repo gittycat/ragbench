@@ -64,8 +64,11 @@ class PIIMaskingPostprocessor(BaseNodePostprocessor):
         for nws in nodes:
             result = mask_text(nws.node.get_content(), existing_mapping=self.token_mapping, context_id=self.context_id)
             masked = TextNode(
+                id_=nws.node.node_id,
                 text=result.masked_text,
                 metadata=self._mask_metadata(nws.node.metadata, value_cache),
+                excluded_llm_metadata_keys=nws.node.excluded_llm_metadata_keys,
+                excluded_embed_metadata_keys=nws.node.excluded_embed_metadata_keys,
             )
             masked_nodes.append(NodeWithScore(node=masked, score=nws.score))
         return masked_nodes

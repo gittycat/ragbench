@@ -506,11 +506,10 @@ def _prepare_pii_masking(
     return _PIIMaskingContext(token_mapping, masked_query, scratch_memory, real_memory)
 
 
-def _unmask_pii_response(pii_ctx: _PIIMaskingContext, response_text: str, session_id: str) -> str:
+def _unmask_pii_response(token_mapping: TokenMapping, response_text: str, session_id: str) -> str:
     """Validate + fuzzy-recover + unmask the LLM response, then run the output guardrail scan."""
     service = get_pii_service()
     config = get_pii_config()
-    token_mapping = pii_ctx.token_mapping
 
     text = response_text
     if config.validation.enabled:
@@ -538,7 +537,7 @@ def _unmask_pii_response(pii_ctx: _PIIMaskingContext, response_text: str, sessio
 def _finalize_pii_masking(pii_ctx: _PIIMaskingContext, query_text: str, response_text: str, session_id: str) -> str:
     """Unmask the response, then persist the real (unmasked) turn to the real chat memory —
     the scratch memory used for the call is discarded."""
-    final_answer = _unmask_pii_response(pii_ctx, response_text, session_id)
+    final_answer = _unmask_pii_response(pii_ctx.token_mapping, response_text, session_id)
     pii_ctx.real_memory.put(ChatMessage(role=MessageRole.USER, content=query_text))
     pii_ctx.real_memory.put(ChatMessage(role=MessageRole.ASSISTANT, content=final_answer))
     return final_answer
@@ -580,7 +579,7 @@ async def _prepare_pii_masking_async(
 async def _afinalize_pii_masking(pii_ctx: _PIIMaskingContext, query_text: str, response_text: str, session_id: str) -> str:
     """Async variant of _finalize_pii_masking — offloads the CPU-bound unmask work to a
     thread and uses aput() for the real memory's chat store."""
-    final_answer = await asyncio.to_thread(_unmask_pii_response, pii_ctx, response_text, session_id)
+    final_answer = await asyncio.to_thread(_unmask_pii_response, pii_ctx.token_mapping, response_text, session_id)
     await pii_ctx.real_memory.aput(ChatMessage(role=MessageRole.USER, content=query_text))
     await pii_ctx.real_memory.aput(ChatMessage(role=MessageRole.ASSISTANT, content=final_answer))
     return final_answer
@@ -599,7 +598,7 @@ def _unmask_source_nodes(source_nodes: List[NodeWithScore], token_mapping: Token
             key: unmask_text(value, token_mapping).unmasked_text if isinstance(value, str) else value
             for key, value in nws.node.metadata.items()
         }
-        node = TextNode(text=text, metadata=metadata)
+        node = TextNode(id_=nws.node.node_id, text=text, metadata=metadata)
         unmasked.append(NodeWithScore(node=node, score=nws.score))
     return unmasked
 
@@ -1341,6 +1340,14 @@ def query_rag_with_context(
         context_lines.append(f"[{i}] (source: {p['doc_id']})\n{p['text']}")
     context_str = "\n\n".join(context_lines)
 
+    session_id = session_id or str(uuid.uuid4())
+    llm_query = query_text
+    # Each call is independent, so the mapping is not shared with the session.
+    token_mapping = TokenMapping() if get_pii_config().enabled else None
+    if token_mapping is not None:
+        context_str = mask_text(context_str, existing_mapping=token_mapping, context_id=session_id).masked_text
+        llm_query = mask_text(query_text, existing_mapping=token_mapping, context_id=session_id).masked_text
+
     # The grounding rules live in `prompts.context` (config.yml) — "answer using
     # ONLY the context", "never use prior knowledge", and the exact abstention
     # sentence the abstention metrics look for. This function used to hand-roll
@@ -1371,7 +1378,7 @@ def query_rag_with_context(
 
     messages = [
         ChatMessage(role="system", content=f"{system_prompt}\n\n{context_block}"),
-        ChatMessage(role="user", content=query_text),
+        ChatMessage(role="user", content=llm_query),
     ]
 
     logger.info(f"[QUERY_WITH_CONTEXT] Calling LLM with {len(context_passages)} passages")
@@ -1379,6 +1386,8 @@ def query_rag_with_context(
     # str(ChatResponse) is "assistant: <text>" — the role prefix was landing in
     # every answer this endpoint returned, and from there into the judge's input.
     answer = response.message.content or ""
+    if token_mapping is not None:
+        answer = _unmask_pii_response(token_mapping, answer, session_id)
 
     token_counts = get_token_counts()
 
@@ -1402,7 +1411,7 @@ def query_rag_with_context(
         "answer": answer,
         "sources": sources,
         "query": query_text,
-        "session_id": session_id or str(uuid.uuid4()),
+        "session_id": session_id,
         "citations": None,
         "metrics": {
             "latency_ms": latency_ms,
