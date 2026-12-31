@@ -260,18 +260,6 @@
 		}
 	}
 
-	// Deduplicate passages, not documents: two chunks from the same file are two
-	// distinct pieces of evidence and both are worth showing.
-	function getUniqueSources(sources: ChatSource[]): ChatSource[] {
-		const seen = new Set<string>();
-		return sources.filter((s) => {
-			const key = `${s.document_id ?? s.document_name}::${s.excerpt}`;
-			if (seen.has(key)) return false;
-			seen.add(key);
-			return true;
-		});
-	}
-
 	function sourceKey(message: number, index: number): string {
 		return `${message}:${index}`;
 	}
@@ -403,76 +391,75 @@
 
 				<!-- Sources (assistant messages only) -->
 				{#if message.role === 'assistant' && message.sources && message.sources.length > 0}
-					{@const uniqueSources = getUniqueSources(message.sources)}
-					{#if uniqueSources.length > 0}
-						<div class="chat-footer mt-2 w-full max-w-3xl">
-							<div class="text-xs opacity-70">
-								Sources ({uniqueSources.length}) — expand to read the retrieved passage
-							</div>
-							<div class="mt-1 flex flex-col gap-1">
-								{#each uniqueSources as source, si}
-									{@const key = sourceKey(index, si)}
-									{@const open = !!expandedSources[key]}
-									<div class="rounded-sm border border-base-300 bg-base-200/40">
-										<div class="flex items-center gap-2 px-2 py-1">
-											<button
-												class="btn btn-ghost btn-xs px-1 h-5 min-h-0 font-mono"
-												onclick={() => toggleSource(key)}
-												aria-expanded={open}
-												aria-label="{open ? 'Collapse' : 'Expand'} passage from {source.document_name}"
+					<div class="chat-footer mt-2 w-full max-w-3xl">
+						<div class="text-xs opacity-70">
+							Sources ({message.sources.length}) — expand to read the retrieved passage
+						</div>
+						<div class="mt-1 flex flex-col gap-1">
+							<!-- Source n is citation [n] in the answer: never filter or reorder this list. -->
+							{#each message.sources as source, si (si)}
+								{@const key = sourceKey(index, si)}
+								{@const open = !!expandedSources[key]}
+								<div class="rounded-sm border border-base-300 bg-base-200/40">
+									<div class="flex items-center gap-2 px-2 py-1">
+										<button
+											class="btn btn-ghost btn-xs px-1 h-5 min-h-0 font-mono"
+											onclick={() => toggleSource(key)}
+											aria-expanded={open}
+											aria-label="{open ? 'Collapse' : 'Expand'} passage {si + 1} from {source.document_name}"
+										>
+											{open ? '▾' : '▸'}
+										</button>
+										<span class="text-xs font-mono tabular-nums opacity-70">[{si + 1}]</span>
+										<span class="text-xs font-medium truncate flex-1" title={source.path || source.document_name}>
+											{source.document_name}
+										</span>
+										<span
+											class="badge badge-ghost badge-xs font-mono tabular-nums"
+											title="Retrieval score (higher is a closer match)"
+										>
+											{formatScore(source.score)}
+										</span>
+										{#if source.document_id}
+											<a
+												href={getDocumentDownloadUrl(source.document_id)}
+												class="btn btn-ghost btn-xs px-1 h-5 min-h-0"
+												target="_blank"
+												rel="noopener"
+												aria-label="Download {source.document_name}"
+												title="Download source document"
 											>
-												{open ? '▾' : '▸'}
-											</button>
-											<span class="text-xs font-medium truncate flex-1" title={source.path || source.document_name}>
-												{source.document_name}
-											</span>
-											<span
-												class="badge badge-ghost badge-xs font-mono tabular-nums"
-												title="Retrieval score (higher is a closer match)"
-											>
-												{formatScore(source.score)}
-											</span>
-											{#if source.document_id}
-												<a
-													href={getDocumentDownloadUrl(source.document_id)}
-													class="btn btn-ghost btn-xs px-1 h-5 min-h-0"
-													target="_blank"
-													rel="noopener"
-													aria-label="Download {source.document_name}"
-													title="Download source document"
+												<svg
+													xmlns="http://www.w3.org/2000/svg"
+													class="h-3.5 w-3.5"
+													fill="none"
+													viewBox="0 0 24 24"
+													stroke="currentColor"
+													stroke-width="2"
 												>
-													<svg
-														xmlns="http://www.w3.org/2000/svg"
-														class="h-3.5 w-3.5"
-														fill="none"
-														viewBox="0 0 24 24"
-														stroke="currentColor"
-														stroke-width="2"
-													>
-														<path
-															stroke-linecap="round"
-															stroke-linejoin="round"
-															d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"
-														/>
-													</svg>
-												</a>
-											{/if}
-										</div>
-										{#if open}
-											<div class="border-t border-base-300 px-2 py-1.5">
-												{#if source.path}
-													<div class="text-[10px] font-mono opacity-50 break-all mb-1">{source.path}</div>
-												{/if}
-												<div class="text-xs whitespace-pre-wrap max-h-64 overflow-y-auto opacity-90">
-													{source.full_text || source.excerpt}
-												</div>
-											</div>
+													<path
+														stroke-linecap="round"
+														stroke-linejoin="round"
+														d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"
+													/>
+												</svg>
+											</a>
 										{/if}
 									</div>
-								{/each}
-							</div>
+									{#if open}
+										<div class="border-t border-base-300 px-2 py-1.5">
+											{#if source.path}
+												<div class="text-[10px] font-mono opacity-50 break-all mb-1">{source.path}</div>
+											{/if}
+											<div class="text-xs whitespace-pre-wrap max-h-64 overflow-y-auto opacity-90">
+												{source.full_text || source.excerpt}
+											</div>
+										</div>
+									{/if}
+								</div>
+							{/each}
 						</div>
-					{/if}
+					</div>
 				{/if}
 			</div>
 		{/each}

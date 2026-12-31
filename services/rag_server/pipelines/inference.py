@@ -836,31 +836,15 @@ def create_chat_engine(
 def extract_sources(
     source_nodes: List,
     include_chunks: bool = False,
-    dedupe_by_document: bool = True,
 ) -> List[Dict]:
-    """
-    Extract source information from retrieved nodes.
-
-    Flow:
-    - Deduplicate by document_id (multiple chunks from same doc)
-    - Extract metadata: document_id, file_name, path, score
-    - Create excerpt (first 200 chars) and include full text
-    - Return list of source dictionaries
-    """
+    """Describe every retrieved passage, in context order: a citation [n] is source n."""
     sources = []
-    seen_docs = set()
 
     for node in source_nodes:
         metadata = node.metadata
         doc_id = metadata.get('document_id')
         chunk_index = metadata.get('chunk_index')
         chunk_id = getattr(node, "id_", None)
-
-        # Deduplicate by document_id
-        if dedupe_by_document and doc_id:
-            if doc_id in seen_docs:
-                continue
-            seen_docs.add(doc_id)
 
         full_text = node.get_content()
         source = {
@@ -987,11 +971,7 @@ async def query_rag_async(
     source_nodes = _unmask_source_nodes(response.source_nodes, pii_ctx.token_mapping) if pii_ctx else response.source_nodes
     logger.info(f"[QUERY] Retrieved {len(source_nodes)} nodes for context")
 
-    sources = extract_sources(
-        source_nodes,
-        include_chunks=include_chunks,
-        dedupe_by_document=not include_chunks,
-    )
+    sources = extract_sources(source_nodes, include_chunks=include_chunks)
 
     answer = (
         await _finalize_pii_masking(pii_ctx, query_text, str(response), session_id)
@@ -1240,11 +1220,7 @@ async def query_rag_stream_async(
             if pii_ctx
             else streaming_response.source_nodes
         )
-        sources = extract_sources(
-            source_nodes,
-            include_chunks=include_chunks,
-            dedupe_by_document=not include_chunks,
-        )
+        sources = extract_sources(source_nodes, include_chunks=include_chunks)
 
         if pii_ctx:
             pii_config = get_pii_config()

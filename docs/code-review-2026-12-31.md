@@ -23,6 +23,10 @@ Checks run before any change: rag_server unit tests 214 passed, 2 skipped, 1 xfa
 - The judge data-policy gate covers `judge:` blocks in `--config` files, and `--tier` can
   no longer be used to get round it.
 - The rag-server image installs from `uv.lock`. Unpinned versions had broken PDF ingestion.
+- Chat returns and numbers every retrieved passage, so `[2]` in an answer is source 2.
+- `gpt5-mini` is no longer offered. OpenAI has retired `gpt-5-mini`.
+- Claude Sonnet 5 and Opus 5 load as eval judges: newer Anthropic client, and a reply limit of
+  16,000 tokens in place of the default 512. Checked offline, never with a paid call.
 - Dead code removed (section 2).
 
 ## 1. Bugs
@@ -61,8 +65,8 @@ Checks run before any change: rag_server unit tests 214 passed, 2 skipped, 1 xfa
 | R | `infrastructure/tasks/worker.py:100` | A permanently failed ingestion leaves its row, whose unique hash blocks uploading the file again. | Delete it on final failure |
 | C | `infrastructure/database/jobs.py:104` | Tasks that exhaust retries when stuck don't count as completed, so the batch never finishes. | Use `fail_task` |
 | R | `api/routes/api_keys.py:98` | A key set in the UI is stored, but the cached config and LLM client keep the old one. | Reset both |
-| C | `pipelines/inference.py` (`extract_sources`) | Chat returns one passage per document, but answers number every passage, so a citation like `[2]` can point to nothing. | Return each passage |
-| C | `config.yml` `gpt5-mini` (inference and eval) | OpenAI has retired `gpt-5-mini`. Selecting it fails every request. | Remove both entries |
+| C | `infrastructure/llm/factory.py` | Claude chat models use the client's default limit of 512 tokens per reply, thinking included, so long answers are cut off. | Set `max_tokens`, as evals does |
+| C | `services/pricing.py`, `evals/pricing.py` | Claude Sonnet 5 is priced at $3/$15 per million tokens. The published price is $2/$10. | Correct both tables |
 | R | `new_query_health_scope` | Only tests call it, so stage traces never report `degraded`. | Open it around retrieval |
 
 ### Evals (`services/evals/`)
@@ -79,7 +83,6 @@ Checks run before any change: rag_server unit tests 214 passed, 2 skipped, 1 xfa
 | C | `evals/claims.py:78,148` | "It launched in 2021. It closed." is read as one claim, and "(1998)" as a citation. | Fix both patterns |
 | C | `evals/runner.py:1263` | P50 of two values returns the larger; P95 of 20 returns the maximum. | `statistics.median`, nearest rank |
 | R | `evals/cli.py:374` | With `--config`, `--samples` and `--datasets` are ignored. | Apply flags only when given |
-| C | `services/evals/uv.lock` | The pinned Anthropic client does not know `claude-sonnet-5` or `claude-opus-5`, so neither works as a judge. | Upgrade `llama-index-llms-anthropic` |
 | R | `evals/cache.py:105` | The query cache key omits `rrf_k`, `top_n` and chunking. | Hash the whole retrieval config |
 | R | `evals/config.py:296` | `--no-judge` runs are still refused by the judge gate. | Skip it when disabled |
 | R | `evals/config.py:53`, `runner.py:470` | Evidence metrics only work with `golden`, which never runs in a tier that computes them. `suggestions.md` §2.3 says Done. | Allow `golden` end to end |

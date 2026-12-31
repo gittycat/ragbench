@@ -82,18 +82,18 @@ Resolution order, most to least authoritative:
 
 ## Exhaustive `config.yml` reference
 
-Root file: `config.yml` at the repo root. Roughly 129 leaf keys total: about 76
-across the 16 named model definitions under `models.*` (down from 19 before
+Root file: `config.yml` at the repo root. Roughly 149 leaf keys total: about 87
+across the 17 named model definitions under `models.*` (down from 19 before
 the Ollama removal — three Ollama inference aliases and three Ollama embedding
-aliases were deleted, replaced by one `tei` embedding entry; each of the 13
+aliases were deleted, replaced by one `tei` embedding entry; each of the 14
 non-reranker definitions now also carries an `execution_boundary`), plus about
-53 across `active`, `eval`, `reranker`, `retrieval`, `vector_store`, `database`,
+62 across `active`, `eval`, `reranker`, `retrieval`, `vector_store`, `database`,
 `chat_memory`, `prompts`, `pii`, and `data_policy`. Every key is listed below,
 grouped by top-level section.
 
 ### `models.inference.*`
 
-Six named model definitions (including the Mode B-only `qwen35-9b`; a further
+Five named model definitions (including the Mode B-only `qwen35-9b`; a further
 commented-out placeholder shows what a new cloud-provider entry needs, without naming a real one). Each is resolved into the top-level
 `llm` object based on `active.inference`, then consumed when building the LLM
 client. `LLMConfig.keep_alive` — the Ollama-only "keep the model resident"
@@ -103,7 +103,6 @@ is no replacement column.
 | model key | provider | model | base_url | timeout (s) | requires_api_key | execution_boundary |
 |---|---|---|---|---|---|---|
 | `gpt56-luna` | openai | gpt-5.6-luna | `https://api.openai.com/v1` | 120 | true | third_party |
-| `gpt5-mini` | openai | gpt-5-mini | `https://api.openai.com/v1` | 120 | true | third_party |
 | `claude-haiku` | anthropic | claude-haiku-4-5 | `https://api.anthropic.com` | 120 | true | third_party |
 | `claude-sonnet` | anthropic | claude-sonnet-5 | `https://api.anthropic.com` | 120 | true | third_party |
 | `claude-opus` | anthropic | claude-opus-5 | `https://api.anthropic.com` | 120 | true | third_party |
@@ -144,7 +143,7 @@ fields are `None`/unused for every other provider.
 
 ### `models.eval.*`
 
-Four named definitions, resolved into the top-level `eval` object (merged
+Five named definitions, resolved into the top-level `eval` object (merged
 with the `eval.*` settings block below) based on `active.eval`. This is the
 model used both for the citation-behavior config surfaced to clients and as the
 eval LLM judge — `active.eval` is now the single source of judge identity, with
@@ -154,13 +153,13 @@ no separate CLI or dataclass default that can override it (see
 | model key | provider | model | requires_api_key | execution_boundary |
 |---|---|---|---|---|
 | `claude-sonnet` | anthropic | claude-sonnet-5 | true | third_party |
-| `claude-opus` | anthropic | claude-opus-4-5-20251101 | true | third_party |
-| `gpt5-mini` | openai | gpt-5-mini | true | third_party |
+| `claude-opus` | anthropic | claude-opus-5 | true | third_party |
 | `gpt5-2` | openai | gpt-5.2 | true | third_party |
+| `qwen-vllm-judge` | vllm | Qwen/Qwen3-32B-AWQ | false | customer_managed |
 | `qwen38-27b-judge` | vllm | Qwen/Qwen3.8-27B-FP8 | false | customer_managed |
 
 `base_url` and `timeout` are also accepted on an eval definition (the shipped
-four all set both). They used to be dropped silently, which made a judge endpoint
+five all set both). They used to be dropped silently, which made a judge endpoint
 that is not the provider's default URL unaddressable.
 
 `execution_boundary` is required in practice: `data_policy` refuses a judge whose

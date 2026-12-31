@@ -8,6 +8,8 @@ import sys
 from pathlib import Path
 from unittest.mock import MagicMock
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from pipelines.inference import extract_numeric_citations, extract_sources
@@ -161,14 +163,15 @@ class TestQueryEndpointIncludeChunks:
         node1.get_content.return_value = "This is the text content"
         node1.score = 0.95
 
-        sources = extract_sources([node1], include_chunks=True, dedupe_by_document=False)
+        sources = extract_sources([node1], include_chunks=True)
 
         assert len(sources) == 1
         assert sources[0]["chunk_id"] == "node-123"
         assert sources[0]["chunk_index"] == 5
 
-    def test_include_chunks_disables_deduplication(self):
-        """When include_chunks=True, multiple chunks from same doc should be returned."""
+    @pytest.mark.parametrize("include_chunks", [False, True])
+    def test_every_passage_of_a_document_is_returned_in_order(self, include_chunks):
+        """The answer numbers passages, so [2] must be the second one even in the same document."""
         # Create mock source nodes from same document
         node1 = MagicMock()
         node1.id_ = "chunk-1"
@@ -190,8 +193,6 @@ class TestQueryEndpointIncludeChunks:
         node2.get_content.return_value = "Second chunk"
         node2.score = 0.90
 
-        sources = extract_sources([node1, node2], include_chunks=True, dedupe_by_document=False)
+        sources = extract_sources([node1, node2], include_chunks=include_chunks)
 
-        assert len(sources) == 2
-        assert sources[0]["chunk_id"] == "chunk-1"
-        assert sources[1]["chunk_id"] == "chunk-2"
+        assert [s["full_text"] for s in sources] == ["First chunk", "Second chunk"]

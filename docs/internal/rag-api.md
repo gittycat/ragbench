@@ -68,6 +68,9 @@ moment. In practice, each source dict carries `document_id`, `document_name`,
 citations are enabled) carries `source_index`, `document_id`, `chunk_id`,
 `chunk_index`. None of this is enforced by the schema.
 
+`sources` lists every retrieved passage in the order the LLM saw them, so a
+citation `[n]` in the answer is source `n`. One document can appear several times.
+
 `QueryMetrics.token_usage` is `null` whenever the underlying token counter saw
 zero total tokens for that call — this happens when the active LLM provider
 doesn't feed token counts into the pipeline's callback handler.

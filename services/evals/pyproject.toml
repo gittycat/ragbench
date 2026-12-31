@@ -9,7 +9,7 @@ dependencies = [
     "pyyaml>=6.0",
     "llama-index-core>=0.14.4",
     "llama-index-llms-openai>=0.3.33",
-    "llama-index-llms-anthropic>=0.6.10",
+    "llama-index-llms-anthropic>=0.13.2",
     # OpenAI-compatible transport (self-hosted vLLM judge). rag_server already
     # depends on this; the evals service did not, so `provider: vllm` was
     # unreachable from the judge.

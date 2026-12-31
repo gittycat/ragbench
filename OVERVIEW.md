@@ -69,7 +69,7 @@ Retrieval-Augmented Generation (RAG) has become the most common way enterprises 
 ### Deployment modes
 
 There are two deliberately separate modes. Laptop Compose uses OpenAI
-(`gpt-5-mini` for inference and `gpt-5.2` for judging), so the data-policy gate
+(`gpt-5.6-luna` for inference and `gpt-5.2` for judging), so the data-policy gate
 correctly refuses a confidential corpus. AWS private mode runs the CPU Compose
 stack on the demo EC2 instance and serves `Qwen/Qwen3.5-9B` plus
 `Qwen/Qwen3.8-27B-FP8` on a separate, VPC-private L40S vLLM instance. It is the
@@ -80,7 +80,7 @@ public vLLM endpoint.
 
 | Purpose | Model | Runs on |
 |---------|-------|---------|
-| Answer generation | `gpt-5-mini` (default) | OpenAI API |
+| Answer generation | `gpt-5.6-luna` (default) | OpenAI API |
 | Embeddings | Qwen3-Embedding-0.6B | TEI, a Docker Compose service (`tei`) |
 | Reranking | ms-marco-MiniLM-L-6-v2 | HuggingFace (local) |
 

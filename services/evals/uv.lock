@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.13"
 resolution-markers = [
     "python_full_version >= '3.14' and sys_platform == 'win32'",
@@ -987,15 +987,15 @@ wheels = [
 
 [[package]]
 name = "llama-index-llms-anthropic"
-version = "0.10.8"
+version = "0.13.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anthropic", extra = ["bedrock", "vertex"] },
     { name = "llama-index-core" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/2d/08/26ddacc903b13e32fbe473f749a1c1bc29a64a453d073514fdcefd04d8b4/llama_index_llms_anthropic-0.10.8.tar.gz", hash = "sha256:6b758626e5e2d4d0a0aa1a39d983c265ed98fa28d87c1a1c000b3942e65e956c", size = 15808, upload-time = "2026-02-05T20:36:30.628Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/da/99/b918c16ef00c14a48c32995f061dd4b06f0f3d860ce8be3913930d064956/llama_index_llms_anthropic-0.13.2.tar.gz", hash = "sha256:05753e24d8bc9ad4a2f19cbbbd07d9286fa791f051d1489b6a0c1872b4c56261", size = 16373, upload-time = "2026-12-21T21:43:59.402Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/aa/65/a0da35b6db647cd974b8a9ff7a1364ce72491308ae75bbe4ebd52d7a22df/llama_index_llms_anthropic-0.10.8-py3-none-any.whl", hash = "sha256:2538cdfe051a28a5611037c1eef204cd1e8ead46bd7c669ad92f12238397e706", size = 16238, upload-time = "2026-02-05T20:36:31.405Z" },
+    { url = "https://files.pythonhosted.org/packages/04/9f/2750ba468f5d03a8fceb4e501c6b00061c90e2e4e6d31ea5db5cc62e8a2c/llama_index_llms_anthropic-0.13.2-py3-none-any.whl", hash = "sha256:11753682af16c0783c849da1fbe788d34a402b2210fe6d90270177ab8758dbdb", size = 16800, upload-time = "2026-12-21T21:43:58.541Z" },
 ]
 
 [[package]]
@@ -1832,7 +1832,7 @@ requires-dist = [
     { name = "httpx", specifier = ">=0.27.2" },
     { name = "ir-measures", specifier = ">=0.4.3" },
     { name = "llama-index-core", specifier = ">=0.14.4" },
-    { name = "llama-index-llms-anthropic", specifier = ">=0.6.10" },
+    { name = "llama-index-llms-anthropic", specifier = ">=0.13.2" },
     { name = "llama-index-llms-openai", specifier = ">=0.3.33" },
     { name = "llama-index-llms-openai-like", specifier = ">=0.7.2" },
     { name = "numpy", specifier = ">=2.1.0" },

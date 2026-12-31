@@ -88,4 +88,9 @@ def create_llm_client(config: LLMConfig) -> LLM:
         # never matches an HF repo id.
         kwargs["is_chat_model"] = True
 
+    if config.provider == LLMProvider.ANTHROPIC:
+        # The client defaults to 512. Current Claude models think before they
+        # answer and thinking counts against the cap, so the score could be cut off.
+        kwargs["max_tokens"] = 16000
+
     return llm_class(**kwargs)

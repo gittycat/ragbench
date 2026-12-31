@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 # Metadata whose values are machine-generated identifiers, never free text.
 # Masking them would only burn Presidio calls and risk mangling a hash or UUID
-# (document_id in particular must survive verbatim — extract_sources dedupes on it).
+# (document_id in particular must survive verbatim — sources link to it).
 STRUCTURAL_METADATA_KEYS = frozenset(
     {"document_id", "chunk_index", "file_type", "file_hash", "file_size_bytes", "uploaded_at"}
 )

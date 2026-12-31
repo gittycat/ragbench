@@ -90,6 +90,19 @@ class TestParamMapping:
         assert "temperature" not in _mapped_kwargs(config)
 
 
+class TestAnthropicClientConstruction:
+    @pytest.mark.parametrize("model", ["claude-sonnet-5", "claude-opus-5"])
+    def test_shipped_judges_send_a_request_the_api_accepts(self, model):
+        client = create_llm_client(
+            LLMConfig(provider=LLMProvider.ANTHROPIC, model=model, api_key="k", temperature=0.0)
+        )
+        # Raises for a model the pinned client does not know.
+        assert client.metadata.context_window == 1_000_000
+        kwargs = client._get_all_kwargs()
+        assert "temperature" not in kwargs  # these models reject it with a 400
+        assert kwargs["max_tokens"] == 16000  # the default 512 also has to hold the thinking
+
+
 class TestVLLMClientConstruction:
     def _client(self, **overrides):
         config = LLMConfig(

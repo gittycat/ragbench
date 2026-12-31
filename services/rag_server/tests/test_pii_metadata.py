@@ -70,7 +70,7 @@ def test_structural_metadata_preserved(pii_enabled):
 
     metadata = postprocessor.postprocess_nodes([_node()], query_bundle=None)[0].node.metadata
 
-    # extract_sources dedupes on document_id — it must survive verbatim
+    # Sources link to the document by id — it must survive verbatim
     assert metadata["document_id"] == "doc-abc-123"
     assert metadata["chunk_index"] == 0
     assert metadata["file_hash"] == "9f2b" * 16
