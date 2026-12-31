@@ -122,7 +122,7 @@ Both recipes call `print_config_banner()`, which renders from the `ModelsConfig`
 
 ## Troubleshooting pointers
 
-- **Docker build fails** on the PyTorch CPU wheel: the Dockerfile needs `--index-strategy unsafe-best-match` for `uv`'s PyTorch CPU index resolution — this is already set, but if you're modifying dependency resolution, keep it.
+- **Docker build fails or misses a package:** the image installs what `uv.lock` pins, so run `uv lock` in `services/rag_server` after changing `pyproject.toml`.
 - **Reranker slow on first query:** it downloads its model weights (tens of MB) into the bind-mounted Hugging Face cache on first use unless pre-fetched with `just init`.
 - **`task-worker` looks stuck:** check `docker compose logs task-worker` — it auto-restarts, and stuck tasks are reset after an hour by the worker's own claim-timeout logic.
 - **Eval-related commands fail with a missing-file error:** you're likely running something by hand against a stale path — use the `just eval*` recipes, which target the current `services/evals` layout.

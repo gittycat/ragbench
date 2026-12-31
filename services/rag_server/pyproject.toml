@@ -20,6 +20,9 @@ dependencies = [
     "llama-index-postprocessor-sbert-rerank>=0.4.0",
     "docling>=2.53.0",
     "sentence-transformers>=5.1.1",
+    # Listed only so [tool.uv.sources] can pick the CPU build on Linux
+    "torch>=2.8.0",
+    "torchvision>=0.23.0",
     # PostgreSQL stack
     "asyncpg>=0.30.0",
     "sqlalchemy[asyncio]>=2.0.36",
@@ -63,5 +66,12 @@ markers = [
 ]
 addopts = "--strict-markers"
 
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
 [tool.uv.sources]
+torch = { index = "pytorch-cpu", marker = "sys_platform == 'linux'" }
+torchvision = { index = "pytorch-cpu", marker = "sys_platform == 'linux'" }
 en-core-web-md = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_md-3.8.0/en_core_web_md-3.8.0-py3-none-any.whl" }

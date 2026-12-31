@@ -22,6 +22,7 @@ Checks run before any change: rag_server unit tests 214 passed, 2 skipped, 1 xfa
 - `/query/with-context` masks PII, and masked nodes keep their id.
 - The judge data-policy gate covers `judge:` blocks in `--config` files, and `--tier` can
   no longer be used to get round it.
+- The rag-server image installs from `uv.lock`. Unpinned versions had broken PDF ingestion.
 - Dead code removed (section 2).
 
 ## 1. Bugs
@@ -41,7 +42,6 @@ Checks run before any change: rag_server unit tests 214 passed, 2 skipped, 1 xfa
 | C | `justfile` `release` | Tags before the version-bump commit. | Tag after |
 | R | `justfile` `clean` | `fd` skips gitignored files, so nothing is deleted. | Add `-I`, exclude `.venv` |
 | R | `justfile` `llm-price` | Prints unquoted JSON; pasting it strips the quotes. | `shlex.quote` |
-| R | `services/rag_server/Dockerfile:41,54` | Ignores `uv.lock`, so builds are unpinned. | Copy it, use `--frozen` |
 | R | `justfile` `up` | On a new volume, `db-reconcile` can run while Postgres is still initialising: `pg_isready` over the socket succeeds against the temporary init server. | Check over TCP (`-h localhost`) |
 
 ### Security and privacy

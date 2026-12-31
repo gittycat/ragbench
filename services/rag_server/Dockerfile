@@ -37,11 +37,10 @@ RUN useradd -m -u 1000 appuser && \
 # Switch to non-root user for dependency installation
 USER appuser
 
-# Copy dependency file first for layer caching
-COPY --chown=appuser:appuser services/rag_server/pyproject.toml ./
+# Copy dependency files first for layer caching
+COPY --chown=appuser:appuser services/rag_server/pyproject.toml services/rag_server/uv.lock ./
 
-# Install dependencies using uv with CPU-only PyTorch for smaller image
-# Use unsafe-best-match to allow finding best versions across all indexes
+# Install exactly what uv.lock pins. pyproject.toml selects the CPU-only PyTorch build.
 # Cache mount persists downloaded packages across builds
 # Pulls in en-core-web-md (~35MB, pinned in pyproject.toml) for the PII masking
 # spaCy NER model — en_core_web_lg is more accurate but ~15x larger on disk.
@@ -51,7 +50,7 @@ COPY --chown=appuser:appuser services/rag_server/pyproject.toml ./
 #   docker compose build --build-arg INSTALL_GLINER=true rag-server
 ARG INSTALL_GLINER=false
 RUN --mount=type=cache,target=/home/appuser/.cache/uv,uid=1000,gid=1000 \
-    uv sync --extra-index-url https://download.pytorch.org/whl/cpu --index-strategy unsafe-best-match \
+    uv sync --frozen \
       $([ "$INSTALL_GLINER" = "true" ] && echo "--extra gliner")
 
 # Copy application code (exclude pyproject.toml to avoid overwriting .venv)

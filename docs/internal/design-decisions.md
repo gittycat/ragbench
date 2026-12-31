@@ -197,7 +197,7 @@ visible in any ingestion or pipeline documentation so a future cleanup pass
 doesn't "simplify" it away on the reasonable-looking assumption that a plain
 text or markdown export would be equivalent and simpler.
 
-## PyTorch CPU index strategy
+## PyTorch CPU builds and pinned dependencies
 
 **Context.** The reranker depends on `sentence-transformers`, which pulls in
 PyTorch. The Docker images are CPU-only — no CUDA — and PyTorch ships separate
@@ -208,18 +208,18 @@ the CPU-only PyTorch wheel across platforms; left to its own defaults, the
 resolver can pick a GPU-targeting build that either fails to install correctly
 or bloats the image with CUDA dependencies nothing in this stack uses.
 
-**Resolution.** The Dockerfile passes `--index-strategy unsafe-best-match` to
-force resolution toward the correct CPU wheels. Separately, but for the same
-dependency chain, the image installs `gcc`, `g++`, and `make` for packages that
-have no wheel. `pystemmer` was the one that needed them; it left with the unused
-BM25 retriever package, so they can probably be dropped.
+**Resolution.** `pyproject.toml` declares PyTorch's CPU index as `explicit` and
+points `torch` and `torchvision` at it on Linux. They are listed as direct
+dependencies only because `[tool.uv.sources]` ignores transitive ones. The image
+installs from `uv.lock` with `uv sync --frozen`.
 
-**Lesson.** This shows up as a recurring "Docker build fails" support issue
-when it's missing, which is why it's called out directly in three places
-(`CLAUDE.md`'s Gotchas, its Common Issues section, and the observability
-troubleshooting notes) rather than left to a single doc — it's exactly the
-kind of one-line Dockerfile flag that looks removable to someone who doesn't
-know what it's protecting against.
+The image also installs `gcc`, `g++`, and `make` for packages that have no wheel.
+`pystemmer` was the one that needed them; it left with the unused BM25 retriever
+package, so they can probably be dropped.
+
+**Lesson.** The Dockerfile used to resolve the newest versions on every uncached
+build. In December 2026 that paired a RapidOCR model file with a PyTorch release
+that refuses to load it, and PDF ingestion failed although no code had changed.
 
 ## No separate test-runner service
 
