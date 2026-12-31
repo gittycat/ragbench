@@ -13,5 +13,5 @@ Load development documentation for topic: $ARGUMENTS
 2. If `$ARGUMENTS` is empty or "list", show the user the available topics from the index and stop
 3. Otherwise, match the topic against the **Topic** column keywords in the index. Pick the best matching file(s) — usually 1, sometimes 2 if the topic spans areas
 4. Read the matched file(s) using the Read tool
-5. Present the content to the user. Do NOT summarize — the files are already concise. Just confirm what was loaded so the user knows it's in context
+5. Tell the user in one line which file(s) you loaded. Don't reprint or summarize them; reading them already put them in context
 6. If no match is found, list the available topics and ask the user to pick one

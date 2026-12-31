@@ -14,14 +14,6 @@ this reason alone.
 ## Library and Tool documentation
 Use the Svelte MCP server for any Svelte related coding, question or documentation.
 
-Otherwise, use context7 when I need code generation, setup or configuration steps, or
-library/API documentation. This means you should automatically use the Context7 MCP
-tools to resolve library id when it is not known, and get library docs without me having to explicitly ask.
-
-### Context7 IDs
-For tailwind 4, use context7 with id: websites/tailwindcss
-For DaisyUI doc, use context7 with id: websites/daisyui
-
 ## Development Documentation
 
 Architecture, API reference, database patterns, configuration, eval framework, testing,
@@ -47,7 +39,7 @@ Operator-facing procedure (deploying, configuring, tuning, running evals) lives 
 ## Gotchas
 
 ### Docling + LlamaIndex
-- **CRITICAL**: Must use `DoclingReader(export_type=DoclingReader.ExportType.JSON)` — DoclingNodeParser requires JSON
+- Use `DoclingReader(export_type=DoclingReader.ExportType.JSON)` — DoclingNodeParser requires JSON
 
 ### Docker Build
 - Dockerfile uses `--index-strategy unsafe-best-match` for PyTorch CPU index resolution
