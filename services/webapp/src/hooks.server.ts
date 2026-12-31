@@ -32,6 +32,8 @@ function proxyRequest(
 
 	const headers = new Headers(event.request.headers);
 	headers.delete('host');
+	// Node's fetch rejects requests that carry an Expect header (curl adds it to large uploads)
+	headers.delete('expect');
 	if (authToken) {
 		headers.set('authorization', `Bearer ${authToken}`);
 	}
