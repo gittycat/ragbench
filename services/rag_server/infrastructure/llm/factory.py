@@ -73,6 +73,11 @@ def create_llm_client(config: LLMConfig) -> LLM:
         kwargs.setdefault("api_key", "none")
         kwargs["is_chat_model"] = True
 
+    if config.provider == LLMProvider.ANTHROPIC:
+        # The client defaults to 512. Current Claude models think before they
+        # answer and thinking counts against the cap, so answers were cut off.
+        kwargs["max_tokens"] = 16000
+
     return llm_class(**kwargs)
 
 

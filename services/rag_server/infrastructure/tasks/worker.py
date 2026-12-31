@@ -43,6 +43,12 @@ async def _save_stages_quietly(
         logger.error(f"[TASK {task_id}] Could not persist failed ingestion stages: {e}")
 
 
+def _stored_path(doc_id: str, filename: str) -> Path:
+    # The client chooses the filename: a folder upload sends "folder/a.pdf", and
+    # "../a.pdf" would leave the storage directory.
+    return DOCUMENT_STORAGE_PATH / doc_id / Path(filename).name
+
+
 async def process_document_async(file_path: str, filename: str, batch_id: str, task_id: str) -> dict:
     """
     Process a document: chunk text, metadata, BM25 rows and embedding vectors,
@@ -101,7 +107,7 @@ async def process_document_async(file_path: str, filename: str, batch_id: str, t
                 session,
                 file_name=filename,
                 file_type=metadata.get("file_type", ""),
-                file_path=str(DOCUMENT_STORAGE_PATH / doc_id / filename),
+                file_path=str(_stored_path(doc_id, filename)),
                 file_size_bytes=metadata.get("file_size_bytes", 0),
                 file_hash=metadata.get("file_hash"),
                 metadata=metadata,
@@ -199,9 +205,8 @@ async def process_document_async(file_path: str, filename: str, batch_id: str, t
         # Store original document for download functionality
         logger.info(f"[TASK {task_id}] Storing original document for downloads...")
         try:
-            doc_storage_dir = DOCUMENT_STORAGE_PATH / doc_id
-            doc_storage_dir.mkdir(parents=True, exist_ok=True)
-            dest_path = doc_storage_dir / filename
+            dest_path = _stored_path(doc_id, filename)
+            dest_path.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(file_path, dest_path)
             logger.info(f"[TASK {task_id}] Document stored at {dest_path}")
         except Exception as e:

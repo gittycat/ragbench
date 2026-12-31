@@ -2,6 +2,8 @@ from pathlib import Path
 import sys
 from unittest.mock import patch, MagicMock
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from infrastructure.llm.config import LLMConfig, LLMProvider
@@ -53,3 +55,11 @@ def test_create_llm_client_vllm_respects_explicit_api_key():
         call_kwargs = mock_llm_class.call_args.kwargs
         assert call_kwargs["api_key"] == "vllm-secret"
         assert call_kwargs["is_chat_model"] is True
+
+
+@pytest.mark.parametrize("model", ["claude-sonnet-5", "claude-opus-5", "claude-haiku-4-5"])
+def test_anthropic_client_leaves_room_for_thinking_and_the_answer(model):
+    from infrastructure.llm.factory import create_llm_client
+
+    client = create_llm_client(LLMConfig(provider=LLMProvider.ANTHROPIC, model=model, api_key="k"))
+    assert client.max_tokens == 16000

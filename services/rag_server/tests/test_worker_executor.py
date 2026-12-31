@@ -4,9 +4,15 @@ import threading
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from infrastructure.tasks.worker import process_document_async
+from infrastructure.tasks.worker import (
+    DOCUMENT_STORAGE_PATH,
+    _stored_path,
+    process_document_async,
+)
 
 
 def test_ingest_document_runs_off_the_event_loop_thread(tmp_path):
@@ -61,3 +67,8 @@ def test_ingest_document_runs_off_the_event_loop_thread(tmp_path):
 
     assert observed_thread_id["id"] != main_thread_id
     assert result["document_id"] == "11111111-1111-1111-1111-111111111111"
+
+
+@pytest.mark.parametrize("filename", ["a.pdf", "folder/sub/a.pdf", "../../etc/a.pdf", "/etc/a.pdf"])
+def test_stored_path_stays_in_the_document_directory(filename):
+    assert _stored_path("doc-1", filename) == DOCUMENT_STORAGE_PATH / "doc-1" / "a.pdf"

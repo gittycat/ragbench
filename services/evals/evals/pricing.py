@@ -39,7 +39,7 @@ MODEL_COSTS: dict[str, dict[str, float]] = {
     # Anthropic
     "claude-opus-5": {"input": 5.00, "output": 25.00},
     "claude-opus-4-5-20251101": {"input": 5.00, "output": 25.00},
-    "claude-sonnet-5": {"input": 3.00, "output": 15.00},
+    "claude-sonnet-5": {"input": 2.00, "output": 10.00},
     "claude-haiku-4-5": {"input": 1.00, "output": 5.00},
     # Retained for historical runs only — priced so an old run is not scored as
     # free even though this retired id returns 404 for new calls.
