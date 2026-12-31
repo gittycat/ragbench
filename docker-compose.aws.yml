@@ -33,6 +33,9 @@ services:
   webapp:
     image: ${REGISTRY}/webapp:${VERSION:-latest}
     build: !reset null
+    # The base file binds to localhost, which the ALB cannot reach.
+    ports: !override
+      - "8000:3000"
     secrets:
       - RAG_SERVER_AUTH_TOKEN
     environment:

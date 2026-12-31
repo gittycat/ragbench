@@ -19,6 +19,8 @@ services:
     # image: ${REGISTRY:-ghcr.io/youruser/ragbench}/webapp:${VERSION:-latest}
     image: webapp:${VERSION:-latest}
     build: !reset null  # Disable local build
+    ports: !override
+      - "8000:3000"
     environment:
       - ORIGIN=${WEBAPP_ORIGIN:-http://localhost:8000}
 

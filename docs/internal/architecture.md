@@ -43,8 +43,8 @@ The base `docker-compose.yml` defines two bridge networks:
   own one-time egress to `huggingface.co` to download model weights on a cold
   volume. Nothing is published from `tei` on either network.
 
-`webapp` is the only service published to the host by default (`8000:3000`);
-`rag-server` (`8001:8001`) and `evals` (`8002:8002`) also publish ports for direct
+`webapp` is published on `127.0.0.1:8000`, so only this machine can reach it;
+`rag-server` (8001) and `evals` (8002) are published the same way for direct
 API access in the local/dev tier. Named volumes (`postgres_data`, `docs_repo`)
 are Docker-managed; bind mounts (`config.yml`, `data/indexed_documents`,
 `.cache/huggingface`) are host directories, chosen deliberately so PII masking
