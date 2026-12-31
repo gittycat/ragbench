@@ -64,7 +64,7 @@ class TestServiceConnectivity:
         """Verify the expected TEI embedding model is loaded and serving."""
         import httpx
 
-        tei_url = integration_env.get("TEI_URL", "http://localhost:8080")
+        tei_url = integration_env.get("TEI_URL", "http://tei:80")
         resp = httpx.get(f"{tei_url}/info", timeout=5.0)
         resp.raise_for_status()
         model_id = resp.json().get("model_id", "")

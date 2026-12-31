@@ -24,7 +24,7 @@ _DEFAULT_ENV = {
     "DATABASE_HOST": "localhost",
     "DATABASE_PORT": "5432",
     "DATABASE_NAME": "ragbench",
-    "TEI_URL": "http://localhost:8080",
+    "TEI_URL": "http://tei:80",
     "EMBEDDING_MODEL": "Qwen/Qwen3-Embedding-0.6B",
     "LLM_MODEL": "Qwen/Qwen2.5-14B-Instruct",
 }
@@ -125,7 +125,7 @@ def integration_env():
         "DATABASE_HOST": os.getenv("DATABASE_HOST", "localhost"),
         "DATABASE_PORT": os.getenv("DATABASE_PORT", "5432"),
         "DATABASE_NAME": os.getenv("DATABASE_NAME", "ragbench"),
-        "TEI_URL": os.getenv("TEI_URL", "http://localhost:8080"),
+        "TEI_URL": os.getenv("TEI_URL", "http://tei:80"),
         "EMBEDDING_MODEL": os.getenv("EMBEDDING_MODEL", "Qwen/Qwen3-Embedding-0.6B"),
         "LLM_MODEL": os.getenv("LLM_MODEL", "Qwen/Qwen2.5-14B-Instruct"),
         "ENABLE_HYBRID_SEARCH": "true",

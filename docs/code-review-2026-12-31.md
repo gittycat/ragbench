@@ -27,6 +27,13 @@ Checks run before any change: rag_server unit tests 214 passed, 2 skipped, 1 xfa
 - `gpt5-mini` is no longer offered. OpenAI has retired `gpt-5-mini`.
 - Claude Sonnet 5 and Opus 5 load as eval judges: newer Anthropic client, and a reply limit of
   16,000 tokens in place of the default 512. Checked offline, never with a paid call.
+- Claude chat models get the same 16,000-token limit. Checked offline only.
+- Claude Sonnet 5 is priced at the published $2/$10. Costs saved by older eval runs keep the old rate.
+- All published ports, Postgres included, listen on `127.0.0.1` only. The AWS and cloud overlays
+  still publish the web app.
+- Uploaded files are stored under their base name. Folder uploads can now be downloaded too.
+- `just test-integration` could never pass: it looked for TEI on `localhost:8080`. The 22 tests that
+  make no paid call now pass. The ones that ask the LLM, and the slow ones, have not been run.
 - Dead code removed (section 2).
 
 ## 1. Bugs
@@ -53,8 +60,6 @@ Checks run before any change: rag_server unit tests 214 passed, 2 skipped, 1 xfa
 | | Where | Problem | Fix |
 |---|---|---|---|
 | R | `services/webapp/src/hooks.server.ts` | The webapp adds the bearer token itself and Caddy has no login, so in the server tier anyone reaching port 443 has full access. | Authenticate at Caddy |
-| C | `docker-compose.yml` | Ports 8000, 8001 and 8002 are published on all interfaces without authentication. | Bind to `127.0.0.1` |
-| C | `rag_server/infrastructure/tasks/worker.py:204` | The client-supplied filename is used in the storage path (`../`). | `Path(filename).name` at upload |
 
 ### RAG server (`services/rag_server/`)
 
@@ -65,8 +70,7 @@ Checks run before any change: rag_server unit tests 214 passed, 2 skipped, 1 xfa
 | R | `infrastructure/tasks/worker.py:100` | A permanently failed ingestion leaves its row, whose unique hash blocks uploading the file again. | Delete it on final failure |
 | C | `infrastructure/database/jobs.py:104` | Tasks that exhaust retries when stuck don't count as completed, so the batch never finishes. | Use `fail_task` |
 | R | `api/routes/api_keys.py:98` | A key set in the UI is stored, but the cached config and LLM client keep the old one. | Reset both |
-| C | `infrastructure/llm/factory.py` | Claude chat models use the client's default limit of 512 tokens per reply, thinking included, so long answers are cut off. | Set `max_tokens`, as evals does |
-| C | `services/pricing.py`, `evals/pricing.py` | Claude Sonnet 5 is priced at $3/$15 per million tokens. The published price is $2/$10. | Correct both tables |
+| C | `tests/integration/test_async_upload.py` | Four tests never delete the documents they upload, so each run leaves files in the real corpus. | Use `document_cleanup` |
 | R | `new_query_health_scope` | Only tests call it, so stage traces never report `degraded`. | Open it around retrieval |
 
 ### Evals (`services/evals/`)

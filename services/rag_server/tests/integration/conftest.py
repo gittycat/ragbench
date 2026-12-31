@@ -52,7 +52,7 @@ def check_services(integration_env):
         pytest.fail(f"PostgreSQL not available: {e}")
 
     # Check TEI
-    tei_url = integration_env.get("TEI_URL", "http://localhost:8080")
+    tei_url = integration_env.get("TEI_URL", "http://tei:80")
     try:
         resp = httpx.get(f"{tei_url}/health", timeout=5.0)
         resp.raise_for_status()
