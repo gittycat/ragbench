@@ -127,10 +127,8 @@ event loop, always. Concretely:
   loop is free to pick up the scheduled coroutine. If the calling thread *is*
   the main loop's own thread, `future.result()` blocks that thread while the
   loop needs that same thread to run the coroutine — a guaranteed deadlock.
-  `query_rag()`, `get_chat_history()`, `clear_session_memory()`, and
-  `delete_session()` were all wrapped this way. The one exception,
-  `query_rag_stream()`, already ran inside a thread via Starlette's own
-  `StreamingResponse` threadpool handling and needed no change.
+  `get_chat_history()`, `clear_session_memory()` and `delete_session()` are
+  wrapped this way. The query path is async throughout and needs no wrapping.
 - Connection pooling itself moved from ad hoc defaults to an explicit,
   documented configuration: `QueuePool` with `pool_size=10` (persistent
   connections held open), `max_overflow=20` (burst capacity above that),
@@ -212,9 +210,9 @@ or bloats the image with CUDA dependencies nothing in this stack uses.
 
 **Resolution.** The Dockerfile passes `--index-strategy unsafe-best-match` to
 force resolution toward the correct CPU wheels. Separately, but for the same
-dependency chain, the image installs `gcc`, `g++`, and `make` because
-`pystemmer` — a transitive dependency of `sentence-transformers` — needs to
-compile from source.
+dependency chain, the image installs `gcc`, `g++`, and `make` for packages that
+have no wheel. `pystemmer` was the one that needed them; it left with the unused
+BM25 retriever package, so they can probably be dropped.
 
 **Lesson.** This shows up as a recurring "Docker build fails" support issue
 when it's missing, which is why it's called out directly in three places

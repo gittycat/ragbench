@@ -243,11 +243,6 @@ async def _complete_task(task_id: str) -> None:
         await db_jobs.complete_task(session, UUID(task_id))
 
 
-async def _fail_task(task_id: str, error_message: str) -> None:
-    async with get_session() as session:
-        await db_jobs.fail_task(session, UUID(task_id), error_message)
-
-
 def _cleanup_temp_file(file_path: str, task_id: str):
     """Clean up temporary file after processing."""
     try:

@@ -166,12 +166,6 @@ async def get_session_metadata_async(session_id: str) -> Optional[SessionMetadat
         )
 
 
-def update_session_title(session_id: str, title: str) -> None:
-    """Update session title (e.g., from first user message)"""
-    run_async_safely(_update_session_title_async(session_id, title))
-    logger.info(f"[SESSION] Updated title for {session_id}: {title}")
-
-
 async def update_session_title_async(session_id: str, title: str) -> None:
     """Update session title in PostgreSQL (async)."""
     await _update_session_title_async(session_id, title)
@@ -187,18 +181,6 @@ async def _update_session_title_async(session_id: str, title: str) -> None:
 
     async with get_session() as session:
         await db_sessions.update_title(session, uuid_id, title)
-
-
-def touch_session(session_id: str) -> None:
-    """Update session's updated_at timestamp (on each message)"""
-    metadata = get_session_metadata(session_id)
-    if not metadata:
-        # Lazy initialization for existing sessions without metadata
-        logger.info(f"[SESSION] Lazy-creating metadata for existing session: {session_id}")
-        create_session_metadata(session_id)
-        return
-
-    run_async_safely(_touch_session_async(session_id))
 
 
 async def touch_session_async(session_id: str) -> None:
@@ -220,19 +202,6 @@ async def _touch_session_async(session_id: str) -> None:
 
     async with get_session() as session:
         await db_sessions.touch(session, uuid_id)
-
-
-def list_sessions(
-    include_archived: bool = False,
-    limit: int = 100,
-    offset: int = 0
-) -> List[SessionMetadata]:
-    """
-    List all sessions (excluding temporary).
-
-    Returns sessions sorted by updated_at (newest first).
-    """
-    return run_async_safely(list_sessions_async(include_archived, limit, offset))
 
 
 async def list_sessions_async(
@@ -259,12 +228,6 @@ async def list_sessions_async(
         ]
 
 
-def archive_session(session_id: str) -> None:
-    """Mark session as archived"""
-    run_async_safely(archive_session_async(session_id))
-    logger.info(f"[SESSION] Archived session: {session_id}")
-
-
 async def archive_session_async(session_id: str) -> None:
     """Archive session in PostgreSQL."""
     try:
@@ -275,12 +238,6 @@ async def archive_session_async(session_id: str) -> None:
 
     async with get_session() as session:
         await db_sessions.archive(session, uuid_id)
-
-
-def unarchive_session(session_id: str) -> None:
-    """Restore session from archive"""
-    run_async_safely(unarchive_session_async(session_id))
-    logger.info(f"[SESSION] Unarchived session: {session_id}")
 
 
 async def unarchive_session_async(session_id: str) -> None:

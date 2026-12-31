@@ -150,16 +150,6 @@ class EvalResponse:
         return {c.doc_id for c in self.citations if c.doc_id}
 
     @property
-    def cited_chunk_ids(self) -> set[str]:
-        """Get set of chunk IDs that were cited."""
-        return {c.chunk_id for c in self.citations if c.chunk_id}
-
-    @property
-    def retrieved_doc_ids(self) -> set[str]:
-        """Get set of document IDs that were retrieved."""
-        return {c.doc_id for c in self.retrieved_chunks}
-
-    @property
     def retrieved_chunk_ids(self) -> set[str]:
         """Get set of chunk IDs that were retrieved."""
         return {c.chunk_id for c in self.retrieved_chunks}

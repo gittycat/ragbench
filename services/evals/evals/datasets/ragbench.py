@@ -27,7 +27,6 @@ from evals.schemas import (
     EvalDataset,
     EvalQuestion,
     GoldPassage,
-    QueryType,
     Difficulty,
 )
 

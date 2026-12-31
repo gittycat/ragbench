@@ -184,33 +184,6 @@ class RetrievalConfig(BaseModel):
 # ============================================================================
 
 
-class LatencyMetrics(BaseModel):
-    """Query latency statistics from an evaluation run.
-
-    Tracks response times to help balance accuracy vs speed.
-    """
-
-    avg_query_time_ms: float = Field(..., description="Average query time in milliseconds")
-    p50_query_time_ms: float = Field(..., description="Median (P50) query time in milliseconds")
-    p95_query_time_ms: float = Field(..., description="95th percentile query time in milliseconds")
-    min_query_time_ms: float = Field(..., description="Minimum query time in milliseconds")
-    max_query_time_ms: float = Field(..., description="Maximum query time in milliseconds")
-    total_queries: int = Field(..., description="Total number of queries measured")
-
-
-class CostMetrics(BaseModel):
-    """Token usage and cost tracking for an evaluation run.
-
-    Enables cost-aware model selection and budgeting.
-    """
-
-    total_input_tokens: int = Field(..., description="Total input tokens across all queries")
-    total_output_tokens: int = Field(..., description="Total output tokens across all queries")
-    total_tokens: int = Field(..., description="Total tokens (input + output)")
-    estimated_cost_usd: float = Field(..., description="Estimated total cost in USD")
-    cost_per_query_usd: float = Field(..., description="Average cost per query in USD")
-
-
 # ============================================================================
 # System Overview Model
 # ============================================================================

@@ -58,7 +58,6 @@ class HotpotQALoader(BaseDatasetLoader):
         split: str = "test",
         max_samples: int | None = None,
         seed: int | None = None,
-        difficulty_filter: str | None = None,
     ) -> EvalDataset:
         """Load HotpotQA dataset.
 
@@ -66,7 +65,6 @@ class HotpotQALoader(BaseDatasetLoader):
             split: Which split to load (train, validation)
             max_samples: Maximum samples to load
             seed: Random seed for sampling
-            difficulty_filter: Filter by difficulty ("hard", "medium", "easy")
 
         Returns:
             EvalDataset with loaded questions
@@ -91,10 +89,6 @@ class HotpotQALoader(BaseDatasetLoader):
         for idx in self._sample_order(len(dataset), max_samples, seed):
             question = self._convert_item(dataset[idx], idx)
             if question:
-                # Apply difficulty filter
-                if difficulty_filter:
-                    if question.difficulty.value != difficulty_filter:
-                        continue
                 questions.append(question)
 
             # Stop once we have enough

@@ -2,7 +2,7 @@
 	import { browser } from '$app/environment';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/stores';
-	import { onMount, onDestroy } from 'svelte';
+	import { onMount } from 'svelte';
 	import {
 		streamQuery,
 		getChatHistory,
@@ -11,7 +11,6 @@
 		type ChatMessage,
 		type ChatSource
 	} from '$lib/api';
-	import { exportChatFn, canExportChat } from '$lib/stores/chat';
 	import { triggerSessionRefresh } from '$lib/stores/sidebar';
 
 	// State
@@ -115,20 +114,8 @@
 		}
 	});
 
-	// Update export store when messages change
-	$effect(() => {
-		canExportChat.set(messages.length > 0 && !isStreaming);
-	});
-
-	// Set export function for sidebar and focus input
 	onMount(() => {
-		exportChatFn.set(saveChat);
 		textareaElement?.focus();
-	});
-
-	onDestroy(() => {
-		exportChatFn.set(null);
-		canExportChat.set(false);
 	});
 
 	async function loadSession(newSessionId: string | null) {
@@ -271,33 +258,6 @@
 			event.preventDefault();
 			sendMessage();
 		}
-	}
-
-	function saveChat() {
-		if (messages.length === 0) return;
-
-		const chatData = {
-			session_id: sessionId,
-			exported_at: new Date().toISOString(),
-			messages: messages.map((m) => ({
-				role: m.role,
-				content: m.content,
-				sources: m.sources?.map((s) => ({
-					document_name: s.document_name,
-					document_id: s.document_id,
-					excerpt: s.excerpt
-				})),
-				timestamp: m.timestamp
-			}))
-		};
-
-		const blob = new Blob([JSON.stringify(chatData, null, 2)], { type: 'application/json' });
-		const url = URL.createObjectURL(blob);
-		const a = document.createElement('a');
-		a.href = url;
-		a.download = `chat-${sessionId.slice(0, 8)}-${Date.now()}.json`;
-		a.click();
-		URL.revokeObjectURL(url);
 	}
 
 	// Deduplicate passages, not documents: two chunks from the same file are two

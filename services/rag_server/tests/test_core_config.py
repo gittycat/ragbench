@@ -156,14 +156,3 @@ def test_configured_chunk_size_reaches_the_sentence_splitter():
         from pipelines.ingestion import get_chunking_config
 
         assert get_chunking_config() == {"chunk_size": 321, "chunk_overlap": 21}
-
-
-def test_the_chunker_for_an_extension_is_named_not_guessed():
-    """/metrics/retrieval and chunk_document() must agree on which path a file
-    takes; the Docling path has no size or overlap to report."""
-    from pipelines.ingestion import chunker_for_extension
-
-    assert chunker_for_extension(".md") == "sentence_splitter"
-    assert chunker_for_extension(".txt") == "sentence_splitter"
-    assert chunker_for_extension(".pdf") == "docling"
-    assert chunker_for_extension(".docx") == "docling"

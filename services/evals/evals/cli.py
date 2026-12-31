@@ -30,7 +30,6 @@ import os
 import sys
 from datetime import datetime
 from pathlib import Path
-from typing import Any
 
 from rich.console import Console
 from rich.progress import (
@@ -52,7 +51,7 @@ from evals.datasets.registry import list_datasets, get_dataset, clear_cache, CAC
 from evals.export import export_for_review, export_run_report, export_scorecard
 from evals.experiment_store import ExperimentStore
 from evals.judges.llm_judge import warn_if_judge_not_independent
-from evals.runner import EvaluationRunner, run_evaluation, compute_pareto_frontier
+from evals.runner import run_evaluation
 from evals.samples import SAMPLES_SUFFIX, load_samples, samples_path_for
 from evals.schemas import (
     ConfigSnapshot,

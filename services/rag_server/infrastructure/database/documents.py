@@ -19,13 +19,6 @@ async def get_document(session: AsyncSession, document_id: UUID) -> Document | N
     return await session.get(Document, document_id)
 
 
-async def get_document_by_hash(session: AsyncSession, file_hash: str) -> Document | None:
-    result = await session.execute(
-        select(Document).where(Document.file_hash == file_hash)
-    )
-    return result.scalar_one_or_none()
-
-
 async def check_duplicates(session: AsyncSession, file_hashes: list[str]) -> dict[str, str]:
     """Return {hash: document_id} for existing documents."""
     if not file_hashes:
@@ -242,15 +235,6 @@ async def get_ingestion_stages(
         }
         for row in result
     ]
-
-
-async def get_all_chunks(session: AsyncSession) -> list[DocumentChunk]:
-    result = await session.execute(
-        select(DocumentChunk).order_by(
-            DocumentChunk.document_id, DocumentChunk.chunk_index
-        )
-    )
-    return list(result.scalars().all())
 
 
 async def get_chunks_for_document(session: AsyncSession, document_id: UUID) -> list[DocumentChunk]:

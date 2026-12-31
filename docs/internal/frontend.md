@@ -89,7 +89,6 @@ This is the largest and, before this document, entirely undocumented part of the
 
 Stores live under `src/lib/stores/`:
 
-- **`chat.ts`** — `exportChatFn` and `canExportChat`, a cross-component bridge so the sidebar's export button can call into whichever chat page instance is currently mounted.
 - **`sidebar.ts`** — `sidebarOpen`, `sidebarWidth`, `showRecentExpanded`, `showArchivedExpanded`, and `sessionRefreshTrigger` (a counter incremented to force a session-list reload). All persisted to cookies.
 - **`ui.ts`** — `showTooltips`, persisted to a cookie, toggled from Settings and consumed by the layout (a `tooltips-hidden` class that hides all DaisyUI tooltips) and every `InfoTip`.
 

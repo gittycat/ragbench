@@ -40,8 +40,6 @@ from evals.metrics.abstention import (
     FalseNegativeRate,
 )
 from evals.metrics.performance import (
-    LatencyP50,
-    LatencyP95,
     CostPerQuery,
     IngestionCostPerDocument,
     IngestionLatencyPerDocument,
@@ -66,8 +64,7 @@ METRIC_GROUPS = {
     ],
     MetricGroup.ABSTENTION: [UnanswerableAccuracy, FalsePositiveRate, FalseNegativeRate],
     MetricGroup.PERFORMANCE: [
-        LatencyP50, LatencyP95, CostPerQuery,
-        IngestionCostPerDocument, IngestionLatencyPerDocument,
+        CostPerQuery, IngestionCostPerDocument, IngestionLatencyPerDocument,
     ],
 }
 
@@ -108,8 +105,6 @@ __all__ = [
     "FalsePositiveRate",
     "FalseNegativeRate",
     # Performance
-    "LatencyP50",
-    "LatencyP95",
     "CostPerQuery",
     "IngestionCostPerDocument",
     "IngestionLatencyPerDocument",

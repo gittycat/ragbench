@@ -18,8 +18,7 @@ CREATE EXTENSION IF NOT EXISTS vectorscale CASCADE;
 
 There is no separate vector database. Schema is created by a single init script
 (`services/postgres/init.sql`), run once by `docker-entrypoint-initdb.d` on
-first container start; there is no migration tool wired up despite an Alembic
-scaffold existing in the tree (see "Migrations" below).
+first container start; there is no migration tool (see "Migrations" below).
 
 ## Schema
 
@@ -385,12 +384,7 @@ EXISTS`, so the script is safe to leave in place across restarts, but it is
 up/down migration history, and no automatic application of schema changes to
 an already-initialized volume.
 
-An Alembic scaffold exists at
-`services/rag_server/infrastructure/database/migrations/` (`env.py`
-configured for async SQLAlchemy migrations, autogenerate wired to the ORM
-`Base.metadata`) but the `versions/` directory contains no migration files —
-only an empty `__init__.py`. Alembic is not currently used to evolve the
-schema; `init.sql` is the sole source of truth for what tables/indexes exist,
+`init.sql` is the sole source of truth for what tables/indexes exist,
 and any schema change today means hand-editing `init.sql` plus (for an
 existing deployment) manually applying the equivalent `ALTER`/`CREATE INDEX`
 statements against the live database.

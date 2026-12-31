@@ -2,7 +2,7 @@ import pytest
 
 from infrastructure.config.models_config import PiiConfig
 from infrastructure.pii.service import PIIMaskingService, TokenMapping
-from infrastructure.pii.streaming import buffer_and_unmask_stream, buffer_and_unmask_stream_async
+from infrastructure.pii.streaming import buffer_and_unmask_stream_async
 
 
 @pytest.fixture
@@ -102,41 +102,34 @@ def test_unmask_reports_missing_tokens(pii_service):
     assert "[[[PERSON_0]]]" in unmask_result.tokens_missing
 
 
+async def _stream(tokens):
+    for token in tokens:
+        yield token
+
+
 class TestStreamingBuffer:
-    def test_buffers_until_sentence_boundary(self, pii_service):
+    @pytest.mark.asyncio
+    async def test_buffers_until_sentence_boundary(self, pii_service):
         mask_result = pii_service.mask("Hello John Smith")
         token_mapping = mask_result.token_mapping
 
         # Token split across two raw deltas, as an LLM stream would emit it
-        tokens = iter(["The person is [[[PERSON", "_0]]]. Nice to meet them.\n"])
-        chunks = list(buffer_and_unmask_stream(tokens, pii_service, token_mapping))
+        tokens = _stream(["The person is [[[PERSON", "_0]]]. Nice to meet them.\n"])
+        chunks = [c async for c in buffer_and_unmask_stream_async(tokens, pii_service, token_mapping)]
 
         full_text = "".join(chunks)
         assert "John Smith" in full_text
         assert "[[[" not in full_text
-
-    def test_flushes_remainder_without_trailing_boundary(self, pii_service):
-        mask_result = pii_service.mask("Hello John Smith")
-        token_mapping = mask_result.token_mapping
-
-        tokens = iter(["No sentence boundary here [[[PERSON_0]]]"])
-        chunks = list(buffer_and_unmask_stream(tokens, pii_service, token_mapping))
-
-        assert "".join(chunks) == "No sentence boundary here John Smith"
 
     @pytest.mark.asyncio
-    async def test_async_variant_matches_sync(self, pii_service):
+    async def test_flushes_remainder_without_trailing_boundary(self, pii_service):
         mask_result = pii_service.mask("Hello John Smith")
         token_mapping = mask_result.token_mapping
 
-        async def tokens():
-            for t in ["The person is [[[PERSON", "_0]]]. Done.\n"]:
-                yield t
+        tokens = _stream(["No sentence boundary here [[[PERSON_0]]]"])
+        chunks = [c async for c in buffer_and_unmask_stream_async(tokens, pii_service, token_mapping)]
 
-        chunks = [c async for c in buffer_and_unmask_stream_async(tokens(), pii_service, token_mapping)]
-        full_text = "".join(chunks)
-        assert "John Smith" in full_text
-        assert "[[[" not in full_text
+        assert "".join(chunks) == "No sentence boundary here John Smith"
 
 
 def test_pii_disabled_by_default():

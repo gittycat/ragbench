@@ -246,24 +246,6 @@ def resolve_rates(
     return None
 
 
-def is_priced(model: str | None) -> bool:
-    return resolve_rates(model) is not None
-
-
-def get_model_cost(
-    model: str,
-    prompt_tokens: int,
-    completion_tokens: int,
-    input_per_1m: float | None = None,
-    output_per_1m: float | None = None,
-) -> float | None:
-    """Cost in USD for one call, or None when the model is unpriced."""
-    rates = resolve_rates(model, input_per_1m, output_per_1m)
-    if rates is None:
-        return None
-    return rates.cost(prompt_tokens, completion_tokens)
-
-
 def resolve_embedding_rate(model: str | None) -> tuple[float, str] | None:
     """Resolve an embedding input-token rate, preserving unpriced as unknown."""
     if not model:

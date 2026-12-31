@@ -1247,31 +1247,13 @@ class TestCostCalculation:
 
     def test_anthropic_model_cost(self):
         """Anthropic models should use correct pricing."""
-        from evals.config import get_model_cost
+        from evals.pricing import resolve_rates
 
         # Claude Sonnet: $3/1M input, $15/1M output
-        cost = get_model_cost(
-            model="claude-sonnet-4-20250514",
-            prompt_tokens=1000,
-            completion_tokens=500,
-        )
+        cost = resolve_rates("claude-sonnet-4-20250514").cost(1000, 500)
 
         # Expected: (1000 * 3 + 500 * 15) / 1_000_000 = 0.0105
         assert cost == pytest.approx(0.0105, abs=0.0001)
-
-    def test_openai_model_cost(self):
-        """OpenAI models should use correct pricing."""
-        from evals.config import get_model_cost
-
-        # GPT-4o: $2.50/1M input, $10/1M output
-        cost = get_model_cost(
-            model="gpt-4o",
-            prompt_tokens=2000,
-            completion_tokens=1000,
-        )
-
-        # Expected: (2000 * 2.5 + 1000 * 10) / 1_000_000 = 0.015
-        assert cost == pytest.approx(0.015, abs=0.0001)
 
     # Self-hosted and unknown models used to be asserted as free here. They are
     # now "unpriced" (None) and excluded from cost scoring — see
@@ -1319,125 +1301,32 @@ class TestCostCalculation:
 class TestParetoAnalysis:
     """Tests for Pareto frontier analysis."""
 
-    def test_pareto_single_run(self):
-        """Single run should be on the frontier."""
-        from evals.runner import compute_pareto_frontier
-        from evals.schemas import EvalRun, ConfigSnapshot, WeightedScore
-        from datetime import datetime
+    @staticmethod
+    def _points(**objectives_by_run):
+        from evals.cli import _compute_pareto_from_dicts
 
-        run = EvalRun(
-            id="run1",
-            name="test-run",
-            created_at=datetime.now(),
-            config=ConfigSnapshot(
-                llm_model="test",
-                llm_provider="test",
-                embedding_model="test",
-            ),
-            weighted_score=WeightedScore(
-                score=0.8,
-                objectives={"accuracy": 0.9, "latency": 0.7},
-            ),
+        runs = [
+            {"id": run_id, "name": run_id, "weighted_score": {"objectives": objectives}}
+            for run_id, objectives in objectives_by_run.items()
+        ]
+        return {p["run_id"]: p for p in _compute_pareto_from_dicts(runs)}
+
+    def test_single_run_is_on_the_frontier(self):
+        points = self._points(run1={"accuracy": 0.9, "latency": 0.7})
+        assert not points["run1"]["is_dominated"]
+
+    def test_dominant_run_lists_the_run_it_dominates(self):
+        points = self._points(
+            run1={"accuracy": 0.6, "latency": 0.5}, run2={"accuracy": 0.9, "latency": 0.7}
         )
+        assert points["run2"]["dominates"] == ["run1"]
 
-        points = compute_pareto_frontier([run])
-
-        assert len(points) == 1
-        assert not points[0].is_dominated
-
-    def test_pareto_dominated_run(self):
-        """A dominated run should be marked as such."""
-        from evals.runner import compute_pareto_frontier
-        from evals.schemas import EvalRun, ConfigSnapshot, WeightedScore
-        from datetime import datetime
-
-        # Run 2 dominates Run 1 (better in both objectives)
-        run1 = EvalRun(
-            id="run1",
-            name="dominated-run",
-            created_at=datetime.now(),
-            config=ConfigSnapshot(
-                llm_model="test",
-                llm_provider="test",
-                embedding_model="test",
-            ),
-            weighted_score=WeightedScore(
-                score=0.6,
-                objectives={"accuracy": 0.6, "latency": 0.5},
-            ),
+    def test_tradeoff_keeps_both_runs_on_the_frontier(self):
+        points = self._points(
+            run1={"accuracy": 0.95, "latency": 0.3}, run2={"accuracy": 0.7, "latency": 0.9}
         )
-
-        run2 = EvalRun(
-            id="run2",
-            name="dominant-run",
-            created_at=datetime.now(),
-            config=ConfigSnapshot(
-                llm_model="test",
-                llm_provider="test",
-                embedding_model="test",
-            ),
-            weighted_score=WeightedScore(
-                score=0.8,
-                objectives={"accuracy": 0.9, "latency": 0.7},
-            ),
-        )
-
-        points = compute_pareto_frontier([run1, run2])
-
-        # Find each point
-        point1 = next(p for p in points if p.run_id == "run1")
-        point2 = next(p for p in points if p.run_id == "run2")
-
-        assert point1.is_dominated
-        assert not point2.is_dominated
-        assert "run1" in point2.dominates
-
-    def test_pareto_frontier_tradeoff(self):
-        """Runs with tradeoffs should both be on frontier."""
-        from evals.runner import compute_pareto_frontier
-        from evals.schemas import EvalRun, ConfigSnapshot, WeightedScore
-        from datetime import datetime
-
-        # Run 1: Better accuracy, worse latency
-        run1 = EvalRun(
-            id="run1",
-            name="high-accuracy",
-            created_at=datetime.now(),
-            config=ConfigSnapshot(
-                llm_model="test",
-                llm_provider="test",
-                embedding_model="test",
-            ),
-            weighted_score=WeightedScore(
-                score=0.8,
-                objectives={"accuracy": 0.95, "latency": 0.3},
-            ),
-        )
-
-        # Run 2: Better latency, worse accuracy
-        run2 = EvalRun(
-            id="run2",
-            name="low-latency",
-            created_at=datetime.now(),
-            config=ConfigSnapshot(
-                llm_model="test",
-                llm_provider="test",
-                embedding_model="test",
-            ),
-            weighted_score=WeightedScore(
-                score=0.7,
-                objectives={"accuracy": 0.7, "latency": 0.9},
-            ),
-        )
-
-        points = compute_pareto_frontier([run1, run2])
-
-        # Both should be on the frontier (neither dominates the other)
-        point1 = next(p for p in points if p.run_id == "run1")
-        point2 = next(p for p in points if p.run_id == "run2")
-
-        assert not point1.is_dominated
-        assert not point2.is_dominated
+        assert not points["run1"]["is_dominated"]
+        assert not points["run2"]["is_dominated"]
 
     def test_cli_pareto_from_dicts(self):
         """CLI helper should compute Pareto from dict data."""

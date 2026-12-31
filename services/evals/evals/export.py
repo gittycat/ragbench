@@ -14,15 +14,12 @@ Output formats:
 
 import csv
 import json
-from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
-from typing import Any
 
 from evals.schemas import (
     EvalQuestion,
     EvalResponse,
-    MetricResult,
     Scorecard,
     EvalRun,
 )

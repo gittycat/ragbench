@@ -52,16 +52,14 @@ separate defect (tests exercising the wrong service from the wrong service) reco
 
 ## Compose environments
 
-Five compose files exist. The base file plus `.cloud.yml` and `.server.yml` are overlays, applied
+`.cloud.yml` and `.server.yml` are overlays on the base file, applied
 together with `docker compose -f docker-compose.yml -f docker-compose.<tier>.yml` (or `just
-deploy <tier>`). `.bench.yml` and `.ci.yml` are **standalone stacks** — neither is ever combined
-with the base file, and each defines its own complete, self-contained set of services and
-networks.
+deploy <tier>`). `.ci.yml` is a **standalone stack**: it is never combined with the base
+file and defines its own services and network.
 
 | File | Kind | Purpose |
 |---|---|---|
 | `docker-compose.yml` | base | The full local/dev stack: `webapp`, `rag-server`, `postgres`, `task-worker`, `evals`. Everything runs on a `public` bridge network plus a `private` bridge network that is `internal: true` (no gateway, no internet access) — Postgres sits only on `private`. |
-| `docker-compose.bench.yml` | standalone | An ephemeral benchmark stack (`postgres-bench` on `tmpfs`, `rag-server-bench` on host port 8003, `task-worker-bench`), on its own `bench-public`/`bench-private` networks and its own volume names, so a benchmark run never touches dev data. There is no `just` recipe for it — bring it up with `docker compose -f docker-compose.bench.yml up -d` and down with the matching `down`. Everything in it is meant to be thrown away. |
 | `docker-compose.ci.yml` | standalone | Forgejo (git host + CI web UI, port 3000, plus SSH on 222) and `forgejo-runner` (mounts the host Docker socket to execute CI jobs, runs as root). Its network is a plain bridge, not isolated. Long-lived infrastructure, independent of the application stack's lifecycle. |
 | `docker-compose.cloud.yml` | overlay | Replaces local `build:` with `image:` for `webapp`, `rag-server`, and `task-worker` (pulling `<service>:${VERSION:-latest}` from a registry) so a cloud host runs pre-built images instead of building on the target machine. |
 | `docker-compose.server.yml` | overlay | Adds a Caddy reverse proxy (TLS termination, `tls internal` self-signed by default, or a real domain via `SERVER_DOMAIN` for automatic Let's Encrypt) and removes direct host port publishing from `webapp`, `rag-server`, and `evals` — only Caddy publishes ports. Adds bearer-token auth (`RAG_SERVER_AUTH_TOKEN`, delivered as a Docker secret) required by clients reaching the server over a network rather than localhost. |

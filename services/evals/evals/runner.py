@@ -4,7 +4,7 @@ This module provides:
 - RAG server client for querying
 - Evaluation orchestration across datasets
 - Metric computation and aggregation
-- Weighted scoring and Pareto analysis
+- Weighted scoring
 - Run persistence and reporting
 """
 
@@ -23,11 +23,9 @@ import httpx
 
 from evals.config import (
     EvalConfig,
-    DatasetName,
     EvalTier,
-    DEFAULT_WEIGHTS,
 )
-from evals.datasets.registry import get_dataset, load_datasets
+from evals.datasets.registry import load_datasets
 from evals.judges.llm_judge import LLMJudge, warn_if_judge_not_independent
 from evals.pricing import UsageTotals
 from evals.cache import ResponseCache, config_fingerprint
@@ -40,7 +38,6 @@ from evals.experiment_store import (
     judging_mode,
 )
 from evals.metrics import (
-    METRIC_GROUPS,
     RecallAtK,
     PrecisionAtK,
     MRR,
@@ -69,8 +66,6 @@ from evals.metrics import (
     UnanswerableAccuracy,
     FalsePositiveRate,
     FalseNegativeRate,
-    LatencyP50,
-    LatencyP95,
     CostPerQuery,
     IngestionCostPerDocument,
     IngestionLatencyPerDocument,
@@ -89,7 +84,6 @@ from evals.schemas import (
     MetricGroup,
     Scorecard,
     WeightedScore,
-    ParetoPoint,
     ConfigSnapshot,
     EvalRun,
 )
@@ -1556,54 +1550,3 @@ async def run_evaluation(
         return await runner.run(name=name, progress_callback=progress_callback, use_cache=use_cache)
     finally:
         await runner.close()
-
-
-def compute_pareto_frontier(runs: list[EvalRun]) -> list[ParetoPoint]:
-    """Compute the Pareto frontier across multiple runs.
-
-    A run is Pareto-optimal if no other run dominates it
-    (better in at least one objective without being worse in any).
-
-    Args:
-        runs: List of evaluation runs to compare
-
-    Returns:
-        List of ParetoPoints, with is_dominated flag set appropriately
-    """
-    points = []
-
-    for run in runs:
-        if not run.weighted_score:
-            continue
-
-        point = ParetoPoint(
-            run_id=run.id,
-            config_name=run.name,
-            objectives=run.weighted_score.objectives.copy(),
-        )
-        points.append(point)
-
-    # Determine dominance
-    for i, p1 in enumerate(points):
-        for j, p2 in enumerate(points):
-            if i == j:
-                continue
-
-            # Check if p2 dominates p1
-            better_in_one = False
-            worse_in_one = False
-
-            for obj in p1.objectives:
-                v1 = p1.objectives.get(obj, 0)
-                v2 = p2.objectives.get(obj, 0)
-
-                if v2 > v1:
-                    better_in_one = True
-                elif v2 < v1:
-                    worse_in_one = True
-
-            if better_in_one and not worse_in_one:
-                p1.is_dominated = True
-                p2.dominates.append(p1.run_id)
-
-    return points

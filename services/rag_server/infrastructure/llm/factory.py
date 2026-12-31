@@ -111,11 +111,6 @@ def get_llm_client() -> LLM:
     return _default_manager.get_client()
 
 
-def get_llm_config() -> LLMConfig:
-    """Get current LLM configuration without creating client."""
-    return LLMConfig.from_env()
-
-
 def reset_llm_client() -> None:
     """Reset the default LLM client. Useful for testing."""
     _default_manager.reset()

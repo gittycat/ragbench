@@ -447,17 +447,6 @@ Evaluate the context relevance on a scale of 0 to 1:
         raise JudgeError(f"{metric_name} evaluation failed after "
                          f"{self.config.max_retries} attempts: {last_error}") from last_error
 
-    def _parse_response(self, response: str) -> tuple[float, str]:
-        """Parse the score and reasoning from an LLM response.
-
-        Accepts either output form. Raises JudgeParseError on malformed output so
-        _evaluate's retry loop engages — an unreadable response is a failed call,
-        not a 0.0.
-        """
-        parsed = parse_judge_response(response)
-        return parsed.score, parsed.reasoning
-
-
 # Provider naming for the same two numbers. OpenAI-compatible transports say
 # prompt/completion, Anthropic says input/output; both shapes reach here unchanged
 # because _token_usage reports what the transport gave rather than normalizing it.

@@ -92,54 +92,6 @@ class EmbeddingConfig(BaseModel):
             )
 
 
-class EvalModelConfig(BaseModel):
-    """Configuration for an evaluation model (without settings)."""
-
-    provider: str
-    model: str
-    # base_url/timeout mirror LLMConfig: a judge endpoint is addressable the same
-    # way an inference endpoint is, and a self-hosted judge is unreachable without
-    # base_url. They used to be silently dropped here.
-    base_url: str | None = None
-    timeout: int = 120
-    api_key: str | None = None
-    requires_api_key: bool = False
-    execution_boundary: ExecutionBoundary | None = None
-
-    @field_validator("model")
-    @classmethod
-    def model_must_exist(cls, v: str) -> str:
-        """Validate that model name is not empty."""
-        if not v or not v.strip():
-            raise ValueError("Eval model name is required and cannot be empty")
-        return v
-
-    def validate_provider_requirements(self) -> None:
-        """Validate that required fields are present for the selected provider."""
-        if self.requires_api_key and not self.api_key:
-            raise ValueError(
-                f"API key is required for eval provider '{self.provider}'. "
-                f"Mount /run/secrets/{self.provider.upper()}_API_KEY."
-            )
-
-
-class EvalSettings(BaseModel):
-    """Evaluation settings (non-model-specific)."""
-
-    citation_scope: Literal["retrieved", "explicit"] = "retrieved"
-    citation_format: Literal["numeric"] = "numeric"
-    abstention_phrases: list[str] = Field(
-        default_factory=lambda: [
-            "I don't have enough information to answer this question.",
-            "I do not have enough information to answer this question.",
-            "I don't have enough information to answer the question.",
-            "I do not have enough information to answer the question.",
-            "Not enough information to answer.",
-            "Insufficient information to answer.",
-        ]
-    )
-
-
 class EvalConfig(BaseModel):
     """Combined evaluation configuration (model + settings)."""
 
@@ -178,21 +130,6 @@ class EvalConfig(BaseModel):
                 f"API key is required for eval provider '{self.provider}'. "
                 f"Mount /run/secrets/{self.provider.upper()}_API_KEY."
             )
-
-
-class RerankerModelConfig(BaseModel):
-    """Configuration for a reranker model (without enabled flag)."""
-
-    model: str
-    # None = not configured; effective value falls back to max(5, top_k // 2).
-    # See effective_reranker_top_n().
-    top_n: int | None = None
-
-
-class RerankerSettings(BaseModel):
-    """Reranker settings (non-model-specific)."""
-
-    enabled: bool = True
 
 
 class RerankerConfig(BaseModel):
@@ -249,8 +186,7 @@ class ChunkingConfig(BaseModel):
     configuration.
 
     Applies to the SentenceSplitter path only. The Docling chunker splits on
-    document structure and has no size or overlap knob; see
-    `chunker_for_extension()`.
+    document structure and has no size or overlap knob.
     """
 
     chunk_size: int = 500
@@ -500,24 +436,6 @@ class PromptConfig(BaseModel):
         'Format: "This section from [document/topic] discusses [specific topic/concept]."\n\n'
         "Context (1-2 sentences only):"
     )
-
-
-class ActiveModels(BaseModel):
-    """Active model selection."""
-
-    inference: str
-    embedding: str
-    eval: str
-    reranker: str
-
-
-class ModelDefinitions(BaseModel):
-    """All available model definitions."""
-
-    inference: dict[str, dict[str, Any]]
-    embedding: dict[str, dict[str, Any]]
-    eval: dict[str, dict[str, Any]]
-    reranker: dict[str, dict[str, Any]]
 
 
 class ModelsConfig(BaseModel):

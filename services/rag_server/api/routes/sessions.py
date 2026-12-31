@@ -14,7 +14,6 @@ import asyncio
 import uuid
 import logging
 from fastapi import APIRouter, HTTPException, Query
-from typing import Optional
 
 from schemas.chat import (
     SessionMetadataResponse,
@@ -25,9 +24,7 @@ from schemas.chat import (
     ArchiveSessionResponse
 )
 from services.session import (
-    create_session_metadata,
     create_session_async,
-    get_session_metadata,
     list_sessions_async,
     get_session_metadata_async,
     delete_session,
@@ -115,7 +112,6 @@ async def create_new_session(request: CreateSessionRequest):
     """
     try:
         from datetime import datetime, timezone
-        from uuid import UUID
 
         session_id = str(uuid.uuid4())
 

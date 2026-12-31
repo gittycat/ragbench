@@ -3,11 +3,6 @@ import re
 import os
 
 
-class TimestampRemovalFilter(logging.Filter):
-    def filter(self, record: logging.LogRecord) -> bool:
-        return True
-
-
 class URLShortenerFilter(logging.Filter):
     def filter(self, record: logging.LogRecord) -> bool:
         msg = str(record.msg) if hasattr(record, 'msg') else record.getMessage()

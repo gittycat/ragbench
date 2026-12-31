@@ -46,10 +46,6 @@ async def create_task(
     return task
 
 
-async def get_task(session: AsyncSession, task_id: UUID) -> JobTask | None:
-    return await session.get(JobTask, task_id)
-
-
 async def claim_next_task(session: AsyncSession) -> dict | None:
     """Atomically claim the next pending task using SKIP LOCKED.
 

@@ -10,12 +10,6 @@ class DeleteResponse(BaseModel):
     message: str
 
 
-class UploadResponse(BaseModel):
-    status: str
-    uploaded: int
-    documents: list[dict]
-
-
 class TaskInfo(BaseModel):
     task_id: str
     filename: str

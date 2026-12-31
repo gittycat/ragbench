@@ -1,5 +1,4 @@
 import uuid
-import asyncio
 import logging
 import tempfile
 import shutil
@@ -19,7 +18,7 @@ from schemas.document import (
     TaskInfo,
     BatchProgressResponse,
 )
-from pipelines.ingestion import SUPPORTED_EXTENSIONS, compute_file_hash
+from pipelines.ingestion import SUPPORTED_EXTENSIONS
 from infrastructure.database.postgres import get_session
 from infrastructure.database import documents as db_docs
 from infrastructure.database.documents import SORT_COLUMNS

@@ -410,9 +410,9 @@ Python or `$env/dynamic/private` in the webapp.
 
 | variable | purpose | default | set by |
 |---|---|---|---|
-| `DATABASE_HOST` | Postgres host | `postgres` | `docker-compose.yml` (rag-server, task-worker); `.bench.yml` (`postgres-bench`) |
-| `DATABASE_PORT` | Postgres port | `5432` | `docker-compose.yml`, `.bench.yml` |
-| `DATABASE_NAME` | Postgres database name | `ragbench` | `docker-compose.yml`, `.bench.yml` |
+| `DATABASE_HOST` | Postgres host | `postgres` | `docker-compose.yml` (rag-server, task-worker) |
+| `DATABASE_PORT` | Postgres port | `5432` | `docker-compose.yml` |
+| `DATABASE_NAME` | Postgres database name | `ragbench` | `docker-compose.yml` |
 | `SHARED_UPLOAD_DIR` | shared tmp directory for uploads between rag-server and task-worker | `/tmp/shared` | `docker-compose.yml` (both services) |
 | `LOG_LEVEL` | log verbosity | `INFO` for the core logger, `WARNING` for the task worker and evals API | `docker-compose.yml` sets `WARNING` everywhere; the cloud overlay re-sets `WARNING` again (a no-op) |
 | `MAX_UPLOAD_SIZE` | max upload size in MB, surfaced via the config API | `80` | `docker-compose.yml` (rag-server, task-worker, and webapp — the webapp's copy is unread, see the auth-token gap below) |
@@ -478,7 +478,6 @@ Base file: `docker-compose.yml`.
 | file | relation to base | key differences | intended use |
 |---|---|---|---|
 | `docker-compose.yml` | base | webapp, rag-server, postgres, task-worker, evals; `public`/`private` bridge networks; all ports published to host | local development / default `just up` |
-| `docker-compose.bench.yml` | standalone stack — own `-bench` service names, networks, and volumes, but shares the `secrets/` directory and `config.yml` mount | `postgres-bench` uses `tmpfs` for its data directory (ephemeral, wiped on stop); `rag-server-bench` published on host port 8003 instead of 8001; no `evals` or `webapp` services at all; `config.yml` mounted read-only | ephemeral benchmark runs, isolated from the main stack's data |
 | `docker-compose.ci.yml` | fully independent stack, not an overlay — no `services:` in common with the base | own network for Forgejo + runner; nothing shared with the base | self-hosted CI/CD infrastructure, unrelated to the RAG application; run with its own `-f` flag, never combined with the base |
 | `docker-compose.cloud.yml` | overlay (`-f docker-compose.yml -f docker-compose.cloud.yml`) | replaces `build:` with `image: <name>:${VERSION:-latest}` for webapp, rag-server, and task-worker; parameterizes the webapp's `ORIGIN` via `WEBAPP_ORIGIN` | deploying pre-built images to a cloud host instead of building on-target |
 | `docker-compose.server.yml` | overlay | adds a Caddy reverse-proxy service (automatic HTTPS via `SERVER_DOMAIN`); unpublishes ports on webapp, rag-server, and evals so only Caddy is internet-facing; adds the `RAG_SERVER_AUTH_TOKEN` secret and `RAG_SERVER_AUTH_TOKEN_FILE` environment variable to rag-server and webapp, turning on bearer-token auth | confidential-compute VM or thin-client tier, single public entrypoint through Caddy |

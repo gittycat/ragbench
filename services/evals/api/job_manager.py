@@ -21,7 +21,6 @@ from typing import Any
 from api.dashboard import compute_dashboard_metrics
 from api.schemas import (
     ActiveJobResponse,
-    DashboardMetrics,
     ProgressInfo,
     QueuedJob,
     RunDetailResponse,

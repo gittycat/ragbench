@@ -17,7 +17,6 @@ from llama_index.core.schema import TextNode
 
 from infrastructure.config.models_config import PiiConfig
 from pipelines.ingestion import (
-    add_contextual_prefix_to_chunk,
     add_contextual_prefix_to_chunk_async,
     add_contextual_retrieval,
 )
@@ -49,31 +48,30 @@ def _mock_llm(response_text: str = "Chunk discusses [[[PERSON_0]]]'s report."):
     llm = MagicMock()
     response = MagicMock()
     response.text = response_text
-    llm.complete.return_value = response
     llm.acomplete = AsyncMock(return_value=response)
     return llm
 
 
-def test_sync_prompt_contains_no_raw_pii(pii_enabled):
+def test_prompt_contains_no_raw_pii(pii_enabled):
     node = TextNode(text=CHUNK_TEXT)
     llm = _mock_llm()
 
     with patch("pipelines.ingestion.get_llm_client", return_value=llm):
-        add_contextual_prefix_to_chunk(node, "report.pdf", ".pdf")
+        asyncio.run(add_contextual_prefix_to_chunk_async(node, "report.pdf", ".pdf"))
 
-    prompt = llm.complete.call_args[0][0]
+    prompt = llm.acomplete.call_args[0][0]
     assert "John Smith" not in prompt
     assert "john@example.com" not in prompt
     assert "[[[PERSON_0]]]" in prompt
     assert "[[[EMAIL_ADDRESS_0]]]" in prompt
 
 
-def test_sync_prefix_is_unmasked_before_storage(pii_enabled):
+def test_prefix_is_unmasked_before_storage(pii_enabled):
     node = TextNode(text=CHUNK_TEXT)
     llm = _mock_llm("Chunk discusses [[[PERSON_0]]]'s report.")
 
     with patch("pipelines.ingestion.get_llm_client", return_value=llm):
-        result = add_contextual_prefix_to_chunk(node, "report.pdf", ".pdf")
+        result = asyncio.run(add_contextual_prefix_to_chunk_async(node, "report.pdf", ".pdf"))
 
     # Prefix stored locally must contain the real value, not the token
     assert result.text.startswith("Chunk discusses John Smith's report.")
@@ -82,27 +80,13 @@ def test_sync_prefix_is_unmasked_before_storage(pii_enabled):
     assert CHUNK_TEXT in result.text
 
 
-def test_async_prompt_contains_no_raw_pii(pii_enabled):
-    node = TextNode(text=CHUNK_TEXT)
-    llm = _mock_llm()
-
-    with patch("pipelines.ingestion.get_llm_client", return_value=llm):
-        result = asyncio.run(add_contextual_prefix_to_chunk_async(node, "report.pdf", ".pdf"))
-
-    prompt = llm.acomplete.call_args[0][0]
-    assert "John Smith" not in prompt
-    assert "john@example.com" not in prompt
-    assert "[[[PERSON_0]]]" in prompt
-    assert result.text.startswith("Chunk discusses John Smith's report.")
-
-
 def test_altered_token_in_prefix_is_fuzzy_recovered(pii_enabled):
     node = TextNode(text=CHUNK_TEXT)
     # LLM dropped the brackets — fuzzy recovery must still restore the original value
     llm = _mock_llm("Chunk discusses PERSON_0's report.")
 
     with patch("pipelines.ingestion.get_llm_client", return_value=llm):
-        result = add_contextual_prefix_to_chunk(node, "report.pdf", ".pdf")
+        result = asyncio.run(add_contextual_prefix_to_chunk_async(node, "report.pdf", ".pdf"))
 
     assert result.text.startswith("Chunk discusses John Smith's report.")
 
@@ -113,9 +97,9 @@ def test_disabled_pii_sends_original_text():
     p1, p2 = _patch_pii(enabled=False)
 
     with p1, p2, patch("pipelines.ingestion.get_llm_client", return_value=llm):
-        add_contextual_prefix_to_chunk(node, "report.pdf", ".pdf")
+        asyncio.run(add_contextual_prefix_to_chunk_async(node, "report.pdf", ".pdf"))
 
-    prompt = llm.complete.call_args[0][0]
+    prompt = llm.acomplete.call_args[0][0]
     assert "John Smith" in prompt
     assert "[[[" not in prompt
 

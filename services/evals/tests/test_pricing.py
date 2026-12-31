@@ -16,8 +16,6 @@ from evals.metrics.performance import CostPerQuery
 from evals.pricing import (
     RATE_OVERRIDE_ENV,
     UsageTotals,
-    get_model_cost,
-    is_priced,
     resolve_rates,
 )
 from evals.schemas import EvalQuestion, EvalResponse, QueryMetrics, TokenUsage
@@ -78,8 +76,6 @@ class TestRateResolution:
     def test_unknown_model_is_unpriced_not_free(self):
         assert resolve_rates("Qwen/Qwen3-32B-AWQ") is None
         assert resolve_rates("some-unknown-model") is None
-        assert is_priced("some-unknown-model") is False
-        assert get_model_cost("some-unknown-model", 10_000, 5_000) is None
 
     def test_vllm_wildcard_no_longer_prices_open_weights_at_zero(self):
         # The former "vllm/*" entry never matched a real served id anyway.
@@ -93,7 +89,7 @@ class TestRateResolution:
         rates = resolve_rates("Qwen/Qwen3-32B-AWQ")
         assert rates is not None
         assert rates.source == "environment"
-        assert get_model_cost("Qwen/Qwen3-32B-AWQ", 10_000, 5_000) == 0.0
+        assert rates.cost(10_000, 5_000) == 0.0
 
     def test_injected_rates_win_over_the_table(self):
         rates = resolve_rates("gpt-4o", 0.5, 1.5)
@@ -123,7 +119,7 @@ class TestRateResolution:
 
     def test_cost_arithmetic(self):
         # gpt-4o: $2.50/1M in, $10.00/1M out
-        assert get_model_cost("gpt-4o", 2000, 1000) == pytest.approx(0.015)
+        assert resolve_rates("gpt-4o").cost(2000, 1000) == pytest.approx(0.015)
 
 
 class TestUnpricedIsExcludedFromCost:

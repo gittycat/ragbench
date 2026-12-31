@@ -93,37 +93,6 @@ class EmbeddingConfig(BaseModel):
             )
 
 
-class EvalModelConfig(BaseModel):
-    """Configuration for an evaluation model (without settings)."""
-
-    provider: str
-    model: str
-    # base_url/timeout mirror LLMConfig: a judge endpoint is addressable the same
-    # way an inference endpoint is, and a self-hosted judge is unreachable without
-    # base_url. They used to be silently dropped here.
-    base_url: str | None = None
-    timeout: int = 120
-    api_key: str | None = None
-    requires_api_key: bool = False
-    execution_boundary: ExecutionBoundary | None = None
-
-    @field_validator("model")
-    @classmethod
-    def model_must_exist(cls, v: str) -> str:
-        """Validate that model name is not empty."""
-        if not v or not v.strip():
-            raise ValueError("Eval model name is required and cannot be empty")
-        return v
-
-    def validate_provider_requirements(self) -> None:
-        """Validate that required fields are present for the selected provider."""
-        if self.requires_api_key and not self.api_key:
-            raise ValueError(
-                f"API key is required for eval provider '{self.provider}'. "
-                f"Mount /run/secrets/{self.provider.upper()}_API_KEY."
-            )
-
-
 class ScoringSettings(BaseModel):
     """Weighted-score objective weights and normalization thresholds.
 
@@ -161,23 +130,6 @@ class ScoringSettings(BaseModel):
         if not v or all(w == 0 for w in v.values()):
             raise ValueError("At least one objective weight must be greater than zero")
         return v
-
-
-class EvalSettings(BaseModel):
-    """Evaluation settings (non-model-specific)."""
-
-    citation_scope: Literal["retrieved", "explicit"] = "retrieved"
-    citation_format: Literal["numeric"] = "numeric"
-    abstention_phrases: list[str] = Field(
-        default_factory=lambda: [
-            "I don't have enough information to answer this question.",
-            "I do not have enough information to answer this question.",
-            "I don't have enough information to answer the question.",
-            "I do not have enough information to answer the question.",
-            "Not enough information to answer.",
-            "Insufficient information to answer.",
-        ]
-    )
 
 
 class EvalConfig(BaseModel):
@@ -219,19 +171,6 @@ class EvalConfig(BaseModel):
                 f"API key is required for eval provider '{self.provider}'. "
                 f"Mount /run/secrets/{self.provider.upper()}_API_KEY."
             )
-
-
-class RerankerModelConfig(BaseModel):
-    """Configuration for a reranker model (without enabled flag)."""
-
-    model: str
-    top_n: int = 5
-
-
-class RerankerSettings(BaseModel):
-    """Reranker settings (non-model-specific)."""
-
-    enabled: bool = True
 
 
 class RerankerConfig(BaseModel):
@@ -291,24 +230,6 @@ class PromptConfig(BaseModel):
         'Format: "This section from [document/topic] discusses [specific topic/concept]."\n\n'
         "Context (1-2 sentences only):"
     )
-
-
-class ActiveModels(BaseModel):
-    """Active model selection."""
-
-    inference: str
-    embedding: str
-    eval: str
-    reranker: str
-
-
-class ModelDefinitions(BaseModel):
-    """All available model definitions."""
-
-    inference: dict[str, dict[str, Any]]
-    embedding: dict[str, dict[str, Any]]
-    eval: dict[str, dict[str, Any]]
-    reranker: dict[str, dict[str, Any]]
 
 
 # Boundaries a confidential corpus may be processed in. An allow-list, not a
@@ -744,8 +665,3 @@ def get_models_config(config_path: str | Path | None = None) -> ModelsConfig:
     if _default_manager._config is None and config_path is not None:
         _default_manager._config_path = config_path
     return _default_manager.get_config()
-
-
-def reset_models_config() -> None:
-    """Reset the default models config. Useful for testing."""
-    _default_manager.reset()

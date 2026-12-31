@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from evals.config import JudgeConfig
 from evals.judges.llm_judge import JudgeError, JudgeParseError, LLMJudge, JudgeResult
+from evals.judges.outputs import parse_judge_response
 from evals.metrics.generation import AnswerRelevancy
 from evals.schemas import EvalQuestion, EvalResponse
 
@@ -50,33 +51,33 @@ def _judge(*responses, max_retries=3) -> LLMJudge:
 
 class TestParseResponse:
     def test_parses_score_and_reasoning(self):
-        score, reasoning = _judge()._parse_response("SCORE: 0.8\nREASONING: grounded")
-        assert score == 0.8
-        assert reasoning == "grounded"
+        parsed = parse_judge_response("SCORE: 0.8\nREASONING: grounded")
+        assert parsed.score == 0.8
+        assert parsed.reasoning == "grounded"
 
     @pytest.mark.parametrize(
         "raw,expected",
         [("SCORE: 0.8/1", 0.8), ("SCORE: 80%", 0.8), ("SCORE: 1.5", 1.0), ("SCORE: -2", 0.0)],
     )
     def test_score_formats_and_clamping(self, raw, expected):
-        score, _ = _judge()._parse_response(raw)
-        assert score == expected
+        parsed = parse_judge_response(raw)
+        assert parsed.score == expected
 
     def test_missing_score_line_raises(self):
         with pytest.raises(JudgeParseError):
-            _judge()._parse_response("I think the answer looks fine, honestly.")
+            parse_judge_response("I think the answer looks fine, honestly.")
 
     def test_unparseable_score_raises(self):
         with pytest.raises(JudgeParseError):
-            _judge()._parse_response("SCORE: high\nREASONING: vibes")
+            parse_judge_response("SCORE: high\nREASONING: vibes")
 
     def test_empty_response_raises(self):
         with pytest.raises(JudgeParseError):
-            _judge()._parse_response("")
+            parse_judge_response("")
 
     def test_zero_is_still_a_valid_score(self):
-        score, _ = _judge()._parse_response("SCORE: 0.0\nREASONING: contradicts context")
-        assert score == 0.0
+        parsed = parse_judge_response("SCORE: 0.0\nREASONING: contradicts context")
+        assert parsed.score == 0.0
 
 
 class TestEvaluateRetries:

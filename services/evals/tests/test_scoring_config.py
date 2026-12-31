@@ -112,18 +112,16 @@ class TestConfigPlumbing:
         assert isinstance(config.scoring, ScoringConfig)
         assert config.scoring.max_cost_per_query_usd == 0.5
 
-    def test_yaml_round_trip_preserves_scoring(self, tmp_path):
+    def test_yaml_scoring_section_loads(self, tmp_path):
         path = tmp_path / "eval.yml"
-        original = EvalConfig(
-            datasets=["ragbench"],
-            judge=stub_judge(),
-            scoring=ScoringConfig(
-                weights={"accuracy": 0.7, "latency": 0.3},
-                latency_threshold_ms_end_to_end=12_345,
-                max_cost_per_query_usd=0.42,
-            ),
+        path.write_text(
+            "datasets: [ragbench]\n"
+            "tier: generation\n"
+            "scoring:\n"
+            "  weights: {accuracy: 0.7, latency: 0.3}\n"
+            "  latency_threshold_ms_end_to_end: 12345\n"
+            "  max_cost_per_query_usd: 0.42\n"
         )
-        original.to_yaml(path)
         loaded = EvalConfig.from_yaml(path)
 
         assert loaded.scoring.weights == {"accuracy": 0.7, "latency": 0.3}

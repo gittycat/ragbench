@@ -62,7 +62,6 @@ on the base:
 | `docker-compose.yml` | — | Full local/dev stack |
 | `docker-compose.cloud.yml` | Yes | Replaces local `build:` with `image:` pulls for cloud deployment |
 | `docker-compose.server.yml` | Yes | Adds a Caddy reverse proxy, removes direct port publishing from `webapp`/`rag-server`/`evals`, adds bearer-token auth — the tier for any deployment reached over a network rather than localhost |
-| `docker-compose.bench.yml` | No (standalone) | Ephemeral benchmark stack: `tmpfs` Postgres, separate networks/volumes/ports so runs never touch dev data |
 | `docker-compose.ci.yml` | No (standalone) | Self-hosted Forgejo + runner, independent of the app stack's lifecycle |
 
 No compose file in the repo sets `deploy.resources` / CPU / memory limits on any

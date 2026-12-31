@@ -6,14 +6,14 @@ from unittest.mock import AsyncMock, MagicMock, patch
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from pipelines.inference import (
-    _AsyncSafeCondensePlusContextChatEngine,
+    _TracingChatEngine,
     query_rag_async,
     query_rag_stream_async,
 )
 
 
-def test_async_safe_chat_engine_offloads_postprocessing_to_thread():
-    engine = _AsyncSafeCondensePlusContextChatEngine.__new__(_AsyncSafeCondensePlusContextChatEngine)
+def test_chat_engine_offloads_postprocessing_to_thread():
+    engine = _TracingChatEngine.__new__(_TracingChatEngine)
 
     mock_retriever = MagicMock()
     mock_retriever.aretrieve = AsyncMock(return_value=["node1", "node2"])
@@ -50,7 +50,7 @@ def test_query_rag_async_happy_path():
              "reranker_enabled": True, "reranker_model": "x", "reranker_top_n": 5,
              "retrieval_top_k": 10, "hybrid_search_enabled": True, "rrf_k": 60,
          }), \
-         patch("pipelines.inference.create_chat_engine", return_value=mock_chat_engine) as mock_create, \
+         patch("pipelines.inference.create_chat_engine", return_value=mock_chat_engine), \
          patch("pipelines.inference.get_token_counts", return_value={"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2}), \
          patch("pipelines.inference.reset_token_counter"):
         result = asyncio.run(
@@ -60,8 +60,6 @@ def test_query_rag_async_happy_path():
     assert result["answer"] == "the answer"
     assert result["session_id"] == "sess-1"
     mock_chat_engine.achat.assert_awaited_once_with("what is this?")
-    # async_safe=True must be threaded through so reranking doesn't block the loop
-    assert mock_create.call_args.kwargs["async_safe"] is True
 
 
 def test_query_rag_stream_async_yields_sse_events():

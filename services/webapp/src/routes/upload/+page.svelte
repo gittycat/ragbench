@@ -54,7 +54,6 @@
 	let maxUploadSizeMb = $state<number | null>(null);
 
 	// Active batches being polled
-	let activeBatches = $state<Set<string>>(new Set());
 
 	// Auto-trigger file picker based on query parameter
 	onMount(async () => {
@@ -240,7 +239,6 @@
 			});
 
 			// Start polling for this batch
-			activeBatches.add(response.batch_id);
 			pollBatchProgress(response.batch_id);
 		} catch (error) {
 			// Show prominent alert for embedding-service connectivity issues
@@ -277,12 +275,10 @@
 
 				if (allDone) {
 					clearInterval(pollInterval);
-					activeBatches.delete(batchId);
 				}
 			} catch {
 				// Batch might have expired or error occurred
 				clearInterval(pollInterval);
-				activeBatches.delete(batchId);
 			}
 		}, 1000);
 	}

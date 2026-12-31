@@ -88,13 +88,6 @@ def get_api_key_for_provider(provider: str) -> str | None:
     return None
 
 
-def has_anthropic_key() -> bool:
-    try:
-        return bool(get_anthropic_key())
-    except Exception:
-        return False
-
-
 def get_postgres_user() -> str:
     s = init_settings()
     if s.RAG_SERVER_DB_USER is None:
@@ -128,16 +121,6 @@ def get_database_url() -> str:
     port = get_database_port()
     db = get_database_name()
     return f"postgresql+asyncpg://{user}:{password}@{host}:{port}/{db}"
-
-
-def get_database_params() -> dict[str, str]:
-    return {
-        "database": get_database_name(),
-        "host": get_database_host(),
-        "port": str(get_database_port()),
-        "user": get_postgres_user(),
-        "password": get_postgres_password(),
-    }
 
 
 def get_shared_upload_dir() -> str:

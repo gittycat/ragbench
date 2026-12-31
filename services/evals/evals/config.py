@@ -11,17 +11,6 @@ import yaml
 
 from evals.cache import CacheConfig
 
-# Pricing lives in evals.pricing — one table, one set of matching rules, and
-# "unpriced" as a real state instead of a silent $0. These names are re-exported
-# because callers have always imported them from evals.config.
-from evals.pricing import (  # noqa: F401
-    EMBEDDING_COSTS,
-    MODEL_COSTS,
-    ModelRates,
-    get_model_cost,
-    resolve_rates,
-)
-
 if TYPE_CHECKING:
     from infrastructure.config.models_config import ContentPrivacy, DataPolicyConfig
 
@@ -144,15 +133,6 @@ def eval_content_is_public(
     return classify_eval_content(datasets, tier, policy).is_public
 
 
-# Dataset -> Primary evaluation aspect mapping
-DATASET_ASPECTS = {
-    DatasetName.RAGBENCH: ["generation", "retrieval"],  # Cross-domain baseline
-    DatasetName.QASPER: ["citation", "generation"],  # Long-doc evidence grounding
-    DatasetName.SQUAD_V2: ["abstention"],  # Unanswerable questions
-    DatasetName.HOTPOTQA: ["retrieval", "generation"],  # Multi-hop reasoning
-    DatasetName.MSMARCO: ["retrieval"],  # Retrieval ranking
-    DatasetName.GOLDEN: ["generation", "retrieval"],  # Local curated Q&A pairs
-}
 
 
 # Fallback objective weights, used only when config.yml cannot be read. The
@@ -464,69 +444,3 @@ class EvalConfig:
         if "judge" in data and config.judge.enabled:
             _enforce_judge_gate(config.judge, config.datasets, config.tier)
         return config
-
-    def to_yaml(self, path: Path | str) -> None:
-        """Save configuration to a YAML file."""
-        path = Path(path)
-        path.parent.mkdir(parents=True, exist_ok=True)
-
-        data = {
-            "datasets": [ds.value for ds in self.datasets],
-            "samples_per_dataset": self.samples_per_dataset,
-            "metrics": {
-                "retrieval": self.metrics.retrieval,
-                "generation": self.metrics.generation,
-                "citation": self.metrics.citation,
-                "abstention": self.metrics.abstention,
-                "performance": self.metrics.performance,
-                "groundedness": self.metrics.groundedness,
-                "recall_k_values": self.metrics.recall_k_values,
-                "precision_k_values": self.metrics.precision_k_values,
-                "max_claims_per_answer": self.metrics.max_claims_per_answer,
-                "max_citations_per_claim": self.metrics.max_citations_per_claim,
-            },
-            "judge": {
-                "enabled": self.judge.enabled,
-                "provider": self.judge.provider,
-                "model": self.judge.model,
-                "base_url": self.judge.base_url,
-                "temperature": self.judge.temperature,
-                "timeout": self.judge.timeout,
-                "max_retries": self.judge.max_retries,
-                "execution_boundary": self.judge.execution_boundary,
-            },
-            "scoring": {
-                "weights": self.scoring.weights,
-                "latency_threshold_ms_generation": self.scoring.latency_threshold_ms_generation,
-                "latency_threshold_ms_end_to_end": self.scoring.latency_threshold_ms_end_to_end,
-                "max_cost_per_query_usd": self.scoring.max_cost_per_query_usd,
-            },
-            "rag_server_url": self.rag_server_url,
-            "runs_dir": str(self.runs_dir),
-            "seed": self.seed,
-            "tier": self.tier.value,
-            "cache": {
-                "judge": self.cache.judge,
-                "query": self.cache.query,
-                "dir": str(self.cache.dir),
-            },
-            "cleanup_on_failure": self.cleanup_on_failure,
-            "query_concurrency": self.query_concurrency,
-            "judge_concurrency": self.judge_concurrency,
-            "retrieval_only": self.retrieval_only,
-            "retrieval_source": self.retrieval_source,
-            "search_top_k": self.search_top_k,
-            "correctness_threshold": self.correctness_threshold,
-            "supporting_metric_threshold": self.supporting_metric_threshold,
-        }
-
-        with open(path, "w") as f:
-            yaml.dump(data, f, default_flow_style=False, sort_keys=False)
-
-    def get_datasets_for_aspect(self, aspect: str) -> list[DatasetName]:
-        """Get datasets that are relevant for a specific evaluation aspect."""
-        return [
-            ds
-            for ds in self.datasets
-            if aspect in DATASET_ASPECTS.get(ds, [])
-        ]

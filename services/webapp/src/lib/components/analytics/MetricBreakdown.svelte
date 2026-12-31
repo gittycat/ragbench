@@ -3,7 +3,7 @@
 	import type { Bracket, BracketHealth } from '$lib/utils/stageHealth';
 	import { bracketForGroup } from '$lib/utils/stageHealth';
 	import { thresholdBand, thresholdColorClass } from '$lib/utils/thresholds';
-	import { metricDescription, metricLabel, STAGE_INFO } from '$lib/utils/metricInfo';
+	import { metricDescription, metricLabel, GROUP_TIPS } from '$lib/utils/metricInfo';
 	import InfoTip from './InfoTip.svelte';
 	import HealthBadge from './HealthBadge.svelte';
 	import ScoreDistribution from './ScoreDistribution.svelte';
@@ -22,15 +22,6 @@
 		citation: 'Citation',
 		groundedness: 'Claim grounding',
 		abstention: 'Abstention'
-	};
-
-	// One representative "if weak, try" tip per group, reused from STAGE_INFO.
-	const GROUP_TIP: Record<string, string> = {
-		retrieval: STAGE_INFO.hybrid_search.ifWeak,
-		generation: STAGE_INFO.llm.ifWeak,
-		citation: STAGE_INFO.llm.ifWeak,
-		groundedness: STAGE_INFO.llm.ifWeak,
-		abstention: STAGE_INFO.llm.ifWeak
 	};
 
 	function metricsByGroup(group: string): ScorecardMetric[] {
@@ -139,13 +130,13 @@
 					{/each}
 				</div>
 
-				{#if GROUP_TIP[group]}
+				{#if GROUP_TIPS[group]}
 					<details class="text-xs" open={weak}>
 						<summary class="cursor-pointer text-base-content/60 font-semibold select-none">
 							If this is weak, try…
 						</summary>
 						<p class="mt-1 text-base-content/60 bg-base-100 border border-base-content/10 rounded-sm p-2">
-							{GROUP_TIP[group]}
+							{GROUP_TIPS[group]}
 						</p>
 					</details>
 				{/if}

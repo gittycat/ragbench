@@ -170,13 +170,6 @@ def get_chunking_config() -> Dict[str, int]:
     }
 
 
-# Which chunker a file extension routes to. Named rather than inferred at the
-# call site so /metrics/retrieval and chunk_document() cannot disagree about
-# which path a document took — the Docling path has no size or overlap to report.
-def chunker_for_extension(extension: str) -> str:
-    return "sentence_splitter" if extension in SIMPLE_TEXT_EXTENSIONS else "docling"
-
-
 # ============================================================================
 # STEP 1: METADATA EXTRACTION
 # ============================================================================
@@ -455,70 +448,11 @@ def _response_token_usage(response: Any) -> tuple[int | None, int | None]:
     return None, None
 
 
-def add_contextual_prefix_to_chunk(
-    node: TextNode, document_name: str, document_type: str, token_mapping: Optional["TokenMapping"] = None,
-    outcome: dict[str, Any] | None = None,
-) -> TextNode:
-    """
-    Add LLM-generated contextual prefix to chunk (Anthropic method).
-
-    Research (Anthropic 2024): 49% reduction in retrieval failures
-    Combined with hybrid search + reranking: 67% reduction
-
-    Flow:
-    - Extract chunk preview (first 400 chars)
-    - Send to LLM with prompt for 1-2 sentence context
-    - Prepend context to original chunk text
-    - Return enhanced node (or original if LLM fails)
-    """
-    from infrastructure.llm import get_contextual_prefix_prompt
-
-    logger.info(f"[CONTEXTUAL] Generating contextual prefix for chunk via LLM...")
-    start_time = time.time()
-
-    chunk_preview = node.get_content()[:400]
-    masked_name, masked_preview, pii_mapping = _mask_contextual_inputs(document_name, chunk_preview, token_mapping)
-    prompt = get_contextual_prefix_prompt(masked_name, document_type, masked_preview)
-
-    try:
-        llm = get_llm_client()
-        llm_start = time.time()
-        response = llm.complete(prompt)
-        llm_duration = time.time() - llm_start
-
-        context = _unmask_contextual_prefix(response.text.strip(), pii_mapping, document_name)
-
-        # Prepend context to original text
-        enhanced_text = f"{context}\n\n{node.text}"
-        node.text = enhanced_text
-
-        total_duration = time.time() - start_time
-        logger.info(f"[CONTEXTUAL] LLM call completed in {llm_duration:.2f}s (total: {total_duration:.2f}s)")
-        logger.debug(f"[CONTEXTUAL] Added prefix: {context[:80]}...")
-        if outcome is not None:
-            prompt_tokens, completion_tokens = _response_token_usage(response)
-            outcome.update({
-                "success": True,
-                "input_tokens": prompt_tokens,
-                "output_tokens": completion_tokens,
-                "contextual_prefix": context,
-            })
-        return node
-
-    except Exception as e:
-        duration = time.time() - start_time
-        logger.warning(f"[CONTEXTUAL] Failed to generate context after {duration:.2f}s: {e}")
-        if outcome is not None:
-            outcome.update({"success": False, "error": str(e)})
-        # Return original node if context generation fails
-        return node
-
-
 async def add_contextual_prefix_to_chunk_async(
     node: TextNode, document_name: str, document_type: str, token_mapping: Optional["TokenMapping"] = None,
     outcome: dict[str, Any] | None = None,
 ) -> TextNode:
-    """Async variant of add_contextual_prefix_to_chunk, using llm.acomplete()."""
+    """Prepend an LLM-written description of the chunk. Returns the node unchanged if the LLM call fails."""
     from infrastructure.llm import get_contextual_prefix_prompt
 
     logger.info(f"[CONTEXTUAL] Generating contextual prefix for chunk via LLM...")
@@ -996,7 +930,7 @@ def ingest_document(
     chunks_data = []
     for i, node in enumerate(nodes):
         # node text already carries the contextual prefix when contextual
-        # retrieval is enabled (add_contextual_prefix_to_chunk prepends it),
+        # retrieval is enabled (add_contextual_prefix_to_chunk_async prepends it),
         # so `content` is the same text that was embedded and BM25-indexed.
         chunks_data.append({
             "chunk_index": i,
@@ -1024,11 +958,3 @@ def ingest_document(
     }
 
 
-# ============================================================================
-# BACKWARD COMPATIBILITY ALIASES (for tests)
-# ============================================================================
-
-# Alias old function names to new ones for backward compatibility
-chunk_document_from_file = chunk_document
-extract_metadata = extract_file_metadata
-get_contextual_retrieval_config = get_ingestion_config

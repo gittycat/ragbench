@@ -2,8 +2,7 @@
 
 RAGBench's observability surface is deliberately thin: two trivial liveness
 endpoints, a richer metrics endpoint that actually probes dependencies,
-in-memory cost/latency trackers with no persistence, and unstructured text
-logging to stdout. There is no external log aggregation, no tracing, and (see
+and unstructured text logging to stdout. There is no external log aggregation, no tracing, and (see
 "Logging" below) no way to correlate log lines across a single request.
 
 ## Health endpoints
@@ -103,18 +102,6 @@ A rate of zero must be declared explicitly (as the TEI embedder is in
 
 Judge tokens count. `CostPerQuery` attributes generation and judge usage separately;
 an eval run's judge calls are usually where the token volume actually sits.
-
-## Latency tracker
-
-`services/rag_server/services/latency_tracker.py` — `LatencyTracker` is a
-plain dataclass that appends each call's `record(latency_ms)` to an in-memory
-list (no persistence, cleared on `reset()` or process restart) and computes,
-via `get_metrics()`: `avg`, `p50`, `p95`, `min`, `max`, and `total_queries`.
-Percentiles are computed by simple index lookup into the sorted list
-(`int(n * 0.50)`, `min(int(n * 0.95), n - 1)`), not by interpolation — with
-small sample counts this can be noticeably coarser than an interpolated
-percentile. There is no measured latency figure checked into the repo for
-this tracker to report as a baseline; none is supplied here.
 
 ## Logging
 

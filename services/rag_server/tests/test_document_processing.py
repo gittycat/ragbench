@@ -13,27 +13,23 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 def test_unsupported_file_type():
     """Raise error for unsupported file types"""
-    from pipelines.ingestion import chunk_document_from_file
+    from pipelines.ingestion import chunk_document
 
     with tempfile.NamedTemporaryFile(suffix='.xyz', delete=False) as f:
         temp_path = f.name
 
     try:
         with pytest.raises(ValueError, match="Unsupported file type"):
-            chunk_document_from_file(temp_path)
+            chunk_document(temp_path)
     finally:
         os.unlink(temp_path)
 
 
-@patch('pipelines.ingestion.get_contextual_retrieval_config')
 @patch('pipelines.ingestion.SentenceSplitter')
 @patch('pipelines.ingestion.SimpleDirectoryReader')
-def test_chunk_document_with_txt_file(mock_reader_class, mock_splitter_class, mock_contextual_config):
+def test_chunk_document_with_txt_file(mock_reader_class, mock_splitter_class):
     """Split text file into nodes using SimpleDirectoryReader + SentenceSplitter for txt files"""
-    from pipelines.ingestion import chunk_document_from_file
-
-    # Disable contextual retrieval for this test
-    mock_contextual_config.return_value = {'enabled': False}
+    from pipelines.ingestion import chunk_document
 
     with tempfile.NamedTemporaryFile(mode='w', suffix='.txt', delete=False) as f:
         long_text = "This is a sentence. " * 100
@@ -54,7 +50,7 @@ def test_chunk_document_with_txt_file(mock_reader_class, mock_splitter_class, mo
         mock_splitter.get_nodes_from_documents.return_value = [mock_node1, mock_node2]
         mock_splitter_class.return_value = mock_splitter
 
-        results = chunk_document_from_file(temp_path, chunk_size=200)
+        results = chunk_document(temp_path, chunk_size=200)
 
         assert len(results) == 2
         assert all(hasattr(n, 'get_content') for n in results)
@@ -62,9 +58,9 @@ def test_chunk_document_with_txt_file(mock_reader_class, mock_splitter_class, mo
         os.unlink(temp_path)
 
 
-def test_extract_metadata():
+def test_extract_file_metadata():
     """Extract metadata from document path"""
-    from pipelines.ingestion import extract_metadata
+    from pipelines.ingestion import extract_file_metadata
 
     # Create a real temp file so stat() works
     with tempfile.NamedTemporaryFile(suffix='.pdf', delete=False) as f:
@@ -72,7 +68,7 @@ def test_extract_metadata():
         temp_path = f.name
 
     try:
-        metadata = extract_metadata(temp_path)
+        metadata = extract_file_metadata(temp_path)
 
         assert metadata["file_name"].endswith(".pdf")
         assert metadata["file_type"] == ".pdf"
@@ -84,9 +80,9 @@ def test_extract_metadata():
 
 @patch('pipelines.ingestion.DoclingNodeParser')
 @patch('pipelines.ingestion.DoclingReader')
-def test_chunk_document_from_file(mock_reader_class, mock_parser_class):
-    """Test efficient file chunking with chunk_document_from_file"""
-    from pipelines.ingestion import chunk_document_from_file
+def test_chunk_document_with_pdf_file(mock_reader_class, mock_parser_class):
+    """Test efficient file chunking with chunk_document"""
+    from pipelines.ingestion import chunk_document
 
     with tempfile.NamedTemporaryFile(suffix='.pdf', delete=False) as f:
         temp_path = f.name
@@ -107,7 +103,7 @@ def test_chunk_document_from_file(mock_reader_class, mock_parser_class):
         mock_parser.get_nodes_from_documents.return_value = [mock_node1, mock_node2]
         mock_parser_class.return_value = mock_parser
 
-        results = chunk_document_from_file(temp_path, chunk_size=500)
+        results = chunk_document(temp_path, chunk_size=500)
 
         assert len(results) == 2
         assert results[0].get_content() == "Chunk 1"

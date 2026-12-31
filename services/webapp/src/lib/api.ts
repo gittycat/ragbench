@@ -338,14 +338,6 @@ export async function fetchAppConfig(): Promise<AppConfig> {
 	return response.json();
 }
 
-export async function fetchHealth(): Promise<{ status: string }> {
-	const response = await fetch(`${API_BASE}/health`);
-	if (!response.ok) {
-		throw new Error(`Failed to fetch health: ${response.statusText}`);
-	}
-	return response.json();
-}
-
 // ============================================================================
 // Types - Chat
 // ============================================================================
@@ -364,12 +356,6 @@ export interface ChatMessage {
 	content: string;
 	sources?: ChatSource[];
 	timestamp?: string;
-}
-
-export interface QueryResponse {
-	answer: string;
-	sources: ChatSource[];
-	session_id: string;
 }
 
 export interface ChatHistoryMessage {
@@ -478,26 +464,6 @@ export async function* streamQuery(
 	} finally {
 		reader.releaseLock();
 	}
-}
-
-/**
- * Send a non-streaming query to the RAG server.
- * Returns the complete response at once.
- */
-export async function sendQuery(query: string, sessionId?: string): Promise<QueryResponse> {
-	const response = await fetch(`${API_BASE}/query`, {
-		method: 'POST',
-		headers: {
-			'Content-Type': 'application/json'
-		},
-		body: JSON.stringify({ query, session_id: sessionId })
-	});
-
-	if (!response.ok) {
-		throw new Error(`Query failed: ${response.statusText}`);
-	}
-
-	return response.json();
 }
 
 /**

@@ -4,7 +4,6 @@ Configuration via config.yml and secrets/.env (see CLAUDE.md for details).
 """
 from .factory import (
     get_llm_client,
-    get_llm_config,
     reset_llm_client,
     create_llm_client,
     LLMClientManager,
@@ -21,7 +20,6 @@ from .embeddings import get_embedding_function
 __all__ = [
     # Factory
     "get_llm_client",
-    "get_llm_config",
     "reset_llm_client",
     "create_llm_client",
     "LLMClientManager",

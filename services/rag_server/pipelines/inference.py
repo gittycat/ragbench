@@ -10,9 +10,8 @@ Complete flow for query processing and answer generation:
 6. Source extraction and response formatting
 """
 
-from typing import AsyncGenerator, Dict, List, Optional, Generator
+from typing import AsyncGenerator, Dict, List, Optional
 import asyncio
-import contextlib
 import contextvars
 import json
 import logging
@@ -38,7 +37,7 @@ from infrastructure.pii.postprocessor import (
     clear_session_token_mapping,
     get_session_token_mapping,
 )
-from infrastructure.pii.streaming import buffer_and_unmask_stream, buffer_and_unmask_stream_async
+from infrastructure.pii.streaming import buffer_and_unmask_stream_async
 
 logger = logging.getLogger(__name__)
 
@@ -479,33 +478,6 @@ class _PIIMaskingContext:
         self.real_memory = real_memory
 
 
-def _prepare_pii_masking(
-    session_id: str,
-    is_temporary: bool,
-    ensure_metadata: bool,
-    query_text: str,
-) -> Optional[_PIIMaskingContext]:
-    """Build masked query + masked chat history for this call. Returns None if PII masking is disabled."""
-    if not get_pii_config().enabled:
-        return None
-
-    token_mapping = get_session_token_mapping(session_id)
-    real_memory = get_or_create_chat_memory(session_id, is_temporary=is_temporary, ensure_metadata=ensure_metadata)
-
-    masked_history = []
-    for msg in real_memory.get_all():
-        result = mask_text(str(msg.content), existing_mapping=token_mapping, context_id=session_id)
-        masked_history.append(ChatMessage(role=msg.role, content=result.masked_text))
-
-    masked_query = mask_text(query_text, existing_mapping=token_mapping, context_id=session_id).masked_text
-
-    scratch_memory = ChatMemoryBuffer.from_defaults(
-        chat_history=masked_history,
-        token_limit=_get_token_limit_for_chat_history(),
-    )
-    return _PIIMaskingContext(token_mapping, masked_query, scratch_memory, real_memory)
-
-
 def _unmask_pii_response(token_mapping: TokenMapping, response_text: str, session_id: str) -> str:
     """Validate + fuzzy-recover + unmask the LLM response, then run the output guardrail scan."""
     service = get_pii_service()
@@ -534,25 +506,16 @@ def _unmask_pii_response(token_mapping: TokenMapping, response_text: str, sessio
     return final_answer
 
 
-def _finalize_pii_masking(pii_ctx: _PIIMaskingContext, query_text: str, response_text: str, session_id: str) -> str:
-    """Unmask the response, then persist the real (unmasked) turn to the real chat memory —
-    the scratch memory used for the call is discarded."""
-    final_answer = _unmask_pii_response(pii_ctx.token_mapping, response_text, session_id)
-    pii_ctx.real_memory.put(ChatMessage(role=MessageRole.USER, content=query_text))
-    pii_ctx.real_memory.put(ChatMessage(role=MessageRole.ASSISTANT, content=final_answer))
-    return final_answer
-
-
-async def _prepare_pii_masking_async(
+async def _prepare_pii_masking(
     session_id: str,
     is_temporary: bool,
     ensure_metadata: bool,
     query_text: str,
 ) -> Optional[_PIIMaskingContext]:
-    """Async variant of _prepare_pii_masking: uses aget_all() for the real memory's chat
-    store (the sync get_all() bridges to asyncio via run_async_safely, which deadlocks when
-    called from a thread that already has a running loop — see Task 1.6), and offloads the
-    CPU-bound Presidio analysis to a thread so it doesn't block the event loop."""
+    """Build the masked query and masked chat history. Returns None if PII masking is disabled.
+
+    Presidio is CPU-bound, so it runs in a thread. The memory must be read with aget_all():
+    the sync get_all() deadlocks when called on the event loop."""
     if not get_pii_config().enabled:
         return None
 
@@ -576,9 +539,8 @@ async def _prepare_pii_masking_async(
     return _PIIMaskingContext(token_mapping, masked_query, scratch_memory, real_memory)
 
 
-async def _afinalize_pii_masking(pii_ctx: _PIIMaskingContext, query_text: str, response_text: str, session_id: str) -> str:
-    """Async variant of _finalize_pii_masking — offloads the CPU-bound unmask work to a
-    thread and uses aput() for the real memory's chat store."""
+async def _finalize_pii_masking(pii_ctx: _PIIMaskingContext, query_text: str, response_text: str, session_id: str) -> str:
+    """Unmask the answer and save the original turn. The scratch memory is discarded."""
     final_answer = await asyncio.to_thread(_unmask_pii_response, pii_ctx.token_mapping, response_text, session_id)
     await pii_ctx.real_memory.aput(ChatMessage(role=MessageRole.USER, content=query_text))
     await pii_ctx.real_memory.aput(ChatMessage(role=MessageRole.ASSISTANT, content=final_answer))
@@ -726,62 +688,11 @@ def _retriever_stage_traces(
     ]
 
 
-class _StageTracingCondensePlusContextChatEngine(CondensePlusContextChatEngine):
-    """Chat engine that records retrieval and context preparation without altering it."""
+class _TracingChatEngine(CondensePlusContextChatEngine):
+    """Chat engine that records stage traces and reranks off the event loop.
 
-    def _get_nodes(self, message: str) -> List[NodeWithScore]:
-        retrieval_started = time.perf_counter()
-        nodes = self._retriever.retrieve(message)
-        retrieval_duration_ms = (time.perf_counter() - retrieval_started) * 1000
-        stage_traces = getattr(self, "_stage_traces", None)
-        if isinstance(stage_traces, list):
-            stage_traces.extend(
-                _retriever_stage_traces(self._retriever, nodes, retrieval_duration_ms)
-            )
-
-        pre_rerank_nodes = nodes
-        rerank_duration_ms = 0.0
-        reranker_ran = False
-        for postprocessor in self._node_postprocessors or []:
-            started = time.perf_counter()
-            nodes = postprocessor.postprocess_nodes(nodes, query_bundle=QueryBundle(message))
-            if isinstance(postprocessor, SentenceTransformerRerank):
-                reranker_ran = True
-                rerank_duration_ms += (time.perf_counter() - started) * 1000
-        _append_stage_trace(
-            stage_traces if isinstance(stage_traces, list) else None,
-            "rerank",
-            rerank_duration_ms,
-            nodes if reranker_ran else pre_rerank_nodes,
-        )
-        return nodes
-
-    def _run_c3(self, *args, **kwargs):
-        started = time.perf_counter()
-        result = super()._run_c3(*args, **kwargs)
-        self._last_context_assembly_ms = (time.perf_counter() - started) * 1000
-        stage_traces = getattr(self, "_stage_traces", None)
-        traces = stage_traces if isinstance(stage_traces, list) else None
-        _append_stage_trace(
-            traces,
-            "context_assembly",
-            # Exclusive: retrieval and rerank run inside _run_c3 and are already
-            # emitted as their own stages. `_last_context_assembly_ms` stays
-            # inclusive because `generation` subtracts it for the same reason.
-            max(self._last_context_assembly_ms - _nested_stage_duration_ms(traces), 0.0),
-            result[2],
-        )
-        return result
-
-
-class _AsyncSafeCondensePlusContextChatEngine(_StageTracingCondensePlusContextChatEngine):
-    """CondensePlusContextChatEngine variant safe to `await` directly on the
-    main event loop.
-
-    The base class's `_aget_nodes()` calls node_postprocessors (e.g. the
-    cross-encoder reranker) synchronously inline inside the coroutine, which
-    would block the event loop for the CPU-bound reranking duration. This
-    override runs postprocessing in a thread instead.
+    The base class runs postprocessors (e.g. the cross-encoder reranker) inline in
+    the coroutine, which would block the loop. Only the async methods are overridden.
     """
 
     async def _aget_nodes(self, message: str) -> List[NodeWithScore]:
@@ -836,7 +747,6 @@ def create_chat_engine(
     retrieval_top_k: int = 10,
     is_temporary: bool = False,
     ensure_metadata: bool = True,
-    async_safe: bool = False,
     memory_override: Optional[ChatMemoryBuffer] = None,
     pii_token_mapping: Optional[TokenMapping] = None,
     stage_traces: list[Dict] | None = None,
@@ -904,8 +814,7 @@ def create_chat_engine(
         logger.info("[CHAT_ENGINE] Using hybrid retriever (pg_textsearch BM25 + pgvector + RRF)")
     else:
         logger.info("[CHAT_ENGINE] Using vector retriever only")
-    engine_class = _AsyncSafeCondensePlusContextChatEngine if async_safe else _StageTracingCondensePlusContextChatEngine
-    chat_engine = engine_class.from_defaults(
+    chat_engine = _TracingChatEngine.from_defaults(
         retriever=retriever,
         memory=memory,
         node_postprocessors=node_postprocessors,
@@ -1024,156 +933,6 @@ def extract_numeric_citations(answer: str, sources: List[Dict]) -> List[Dict]:
     return citations
 
 
-def query_rag(
-    query_text: str,
-    session_id: str,
-    is_temporary: bool = False,
-    include_chunks: bool = False,
-    ensure_metadata: bool = True,
-    update_session_metadata: bool = True,
-) -> Dict:
-    """
-    Execute RAG query pipeline (synchronous, non-streaming).
-
-    Flow:
-    1. Get inference configuration
-    2. Create chat engine (with hybrid search, reranking, memory)
-    3. Execute query (retrieval → reranking → LLM generation)
-    4. Extract sources from retrieved nodes
-    5. Update session metadata (touch timestamp, auto-generate title)
-    6. Return response with answer, sources, session_id, metrics
-
-    Returns:
-        {
-            'answer': str,
-            'sources': List[Dict],
-            'query': str,
-            'session_id': str,
-            'citations': List[Dict] | None,
-            'metrics': {
-                'latency_ms': float,
-                'token_usage': {
-                    'prompt_tokens': int,
-                    'completion_tokens': int,
-                    'total_tokens': int
-                } | None
-            }
-        }
-    """
-    from services.session import touch_session, get_session_metadata, update_session_title
-    from services.session_titles import generate_session_title
-
-    logger.info(f"[QUERY] Processing query for session: {session_id} (temporary={is_temporary})")
-    query_start = time.time()
-    stage_traces: list[Dict] = []
-
-    # Reset token counter before query
-    reset_token_counter()
-
-    config = get_inference_config()
-
-    logger.info(f"[QUERY] Config: top_k={config['retrieval_top_k']}, reranker={config['reranker_enabled']}, hybrid={config['hybrid_search_enabled']}")
-
-    # PII masking (no-op if pii.enabled is false): builds a masked query + a throwaway
-    # memory pre-seeded with masked history, so the chat engine never sees the real store.
-    pii_ctx = _prepare_pii_masking(session_id, is_temporary, ensure_metadata, query_text)
-
-    # Create chat engine
-    chat_engine = create_chat_engine(
-        session_id,
-        retrieval_top_k=config['retrieval_top_k'],
-        is_temporary=is_temporary,
-        ensure_metadata=ensure_metadata,
-        memory_override=pii_ctx.scratch_memory if pii_ctx else None,
-        pii_token_mapping=pii_ctx.token_mapping if pii_ctx else None,
-        stage_traces=stage_traces,
-    )
-
-    # Execute query
-    logger.info(f"[QUERY] Executing RAG query...")
-    generation_started = time.perf_counter()
-    response = chat_engine.chat(pii_ctx.masked_query if pii_ctx else query_text)
-    generation_duration_ms = max(
-        (time.perf_counter() - generation_started) * 1000
-        - _context_assembly_duration_ms(chat_engine),
-        0.0,
-    )
-    _append_stage_trace(stage_traces, "generation", generation_duration_ms)
-
-    # Capture token usage immediately after query
-    token_counts = get_token_counts()
-
-    # Sources shown to the user must be unmasked, even though the LLM saw masked context
-    source_nodes = _unmask_source_nodes(response.source_nodes, pii_ctx.token_mapping) if pii_ctx else response.source_nodes
-
-    # Log retrieved nodes
-    logger.info(f"[QUERY] Retrieved {len(source_nodes)} nodes for context")
-
-    if source_nodes:
-        total_context_length = 0
-        for i, node in enumerate(source_nodes):
-            node_text = node.get_content()
-            total_context_length += len(node_text)
-            score_info = f" (score: {node.score:.4f})" if hasattr(node, 'score') and node.score else ""
-            logger.debug(f"[QUERY] Node {i+1}{score_info}: {node_text[:150]}...")
-
-        logger.info(f"[QUERY] Total context length: {total_context_length} chars ({len(source_nodes)} nodes)")
-    else:
-        logger.warning("[QUERY] No context nodes retrieved - LLM will respond without context")
-
-    # Extract sources
-    sources = extract_sources(
-        source_nodes,
-        include_chunks=include_chunks,
-        dedupe_by_document=not include_chunks,
-    )
-
-    # Unmask the answer (validation + fuzzy recovery + output guardrail) and persist the
-    # real turn to chat history — the scratch memory used above is discarded here.
-    answer = _finalize_pii_masking(pii_ctx, query_text, str(response), session_id) if pii_ctx else str(response)
-
-    citations = None
-    citation_started = time.perf_counter()
-    if include_chunks:
-        try:
-            from infrastructure.config.models_config import get_models_config
-
-            models_config = get_models_config()
-            if models_config.eval.citation_format == "numeric":
-                citations = extract_numeric_citations(answer, sources)
-        except Exception:
-            citations = None
-    _append_stage_trace(stage_traces, "citation", (time.perf_counter() - citation_started) * 1000)
-
-    # Update session metadata (non-temporary sessions only)
-    if update_session_metadata and not is_temporary:
-        touch_session(session_id)
-
-        # Auto-generate title from first user message if needed
-        metadata = get_session_metadata(session_id)
-        if metadata and metadata.title == "New Chat":
-            title = generate_session_title(query_text)
-            update_session_title(session_id, title)
-
-    query_duration = time.time() - query_start
-    latency_ms = query_duration * 1000
-    logger.info(f"[QUERY] Query complete ({query_duration:.2f}s) - {len(sources)} sources returned")
-    logger.info(f"[QUERY] Token usage: {token_counts}")
-
-    return {
-        'answer': answer,
-        'sources': sources,
-        'query': query_text,
-        'session_id': session_id,
-        'citations': citations,
-        'metrics': {
-            'latency_ms': latency_ms,
-            'token_usage': token_counts if token_counts['total_tokens'] > 0 else None,
-            'stages': stage_traces,
-        },
-    }
-
-
 async def query_rag_async(
     query_text: str,
     session_id: str,
@@ -1183,13 +942,10 @@ async def query_rag_async(
     update_session_metadata: bool = True,
 ) -> Dict:
     """
-    Async variant of query_rag(): awaits chat_engine.achat() directly instead
-    of going through an executor thread. Same return shape as query_rag().
+    Answer a query with retrieval, reranking and chat memory.
 
-    Session metadata updates use the `_async` repository functions directly
-    (touch_session_async, etc.) rather than the sync ones, since those sync
-    functions block via run_async_safely() and are only safe to call from a
-    thread other than the main event loop's — which this coroutine runs on.
+    Returns answer, sources, query, session_id, citations and metrics
+    (latency_ms, token_usage, stages).
     """
     from services.session import touch_session_async, get_session_metadata_async, update_session_title_async
     from services.session_titles import generate_session_title
@@ -1204,14 +960,13 @@ async def query_rag_async(
 
     logger.info(f"[QUERY] Config: top_k={config['retrieval_top_k']}, reranker={config['reranker_enabled']}, hybrid={config['hybrid_search_enabled']}")
 
-    pii_ctx = await _prepare_pii_masking_async(session_id, is_temporary, ensure_metadata, query_text)
+    pii_ctx = await _prepare_pii_masking(session_id, is_temporary, ensure_metadata, query_text)
 
     chat_engine = create_chat_engine(
         session_id,
         retrieval_top_k=config['retrieval_top_k'],
         is_temporary=is_temporary,
         ensure_metadata=ensure_metadata,
-        async_safe=True,
         memory_override=pii_ctx.scratch_memory if pii_ctx else None,
         pii_token_mapping=pii_ctx.token_mapping if pii_ctx else None,
         stage_traces=stage_traces,
@@ -1239,7 +994,7 @@ async def query_rag_async(
     )
 
     answer = (
-        await _afinalize_pii_masking(pii_ctx, query_text, str(response), session_id)
+        await _finalize_pii_masking(pii_ctx, query_text, str(response), session_id)
         if pii_ctx
         else str(response)
     )
@@ -1326,7 +1081,7 @@ def query_rag_with_context(
         session_id: Optional session ID for response tracking
 
     Returns:
-        Same shape as query_rag(): answer, sources, session_id, citations, metrics
+        Same shape as query_rag_async(): answer, sources, session_id, citations, metrics
     """
     from llama_index.core.llms import ChatMessage
     from infrastructure.config.models_config import get_models_config
@@ -1420,123 +1175,6 @@ def query_rag_with_context(
     }
 
 
-def query_rag_stream(
-    query_text: str,
-    session_id: str,
-    is_temporary: bool = False,
-    include_chunks: bool = False,
-    ensure_metadata: bool = True,
-    update_session_metadata: bool = True,
-) -> Generator[str, None, None]:
-    """
-    Execute RAG query pipeline with streaming response (Server-Sent Events).
-
-    Flow:
-    1. Create chat engine (same as non-streaming)
-    2. Use stream_chat for token-by-token generation
-    3. Yield SSE events:
-       - event: token, data: {"token": "..."}  (for each token)
-       - event: sources, data: {"sources": [...], "session_id": "..."}  (after streaming completes)
-       - event: done, data: {}  (completion signal)
-       - event: error, data: {"error": "..."}  (on error)
-    4. Update session metadata after streaming completes
-
-    Yields SSE-formatted strings for client consumption.
-    """
-    from services.session import touch_session, get_session_metadata, update_session_title
-    from services.session_titles import generate_session_title
-
-    try:
-        logger.info(f"[QUERY_STREAM] Starting streaming query for session: {session_id} (temporary={is_temporary})")
-
-        # Create chat engine
-        config = get_inference_config()
-        pii_ctx = _prepare_pii_masking(session_id, is_temporary, ensure_metadata, query_text)
-        chat_engine = create_chat_engine(
-            session_id,
-            retrieval_top_k=config['retrieval_top_k'],
-            is_temporary=is_temporary,
-            ensure_metadata=ensure_metadata,
-            memory_override=pii_ctx.scratch_memory if pii_ctx else None,
-            pii_token_mapping=pii_ctx.token_mapping if pii_ctx else None,
-        )
-
-        # Stream response tokens
-        logger.info(f"[QUERY_STREAM] Executing streaming RAG query...")
-        streaming_response = chat_engine.stream_chat(pii_ctx.masked_query if pii_ctx else query_text)
-
-        full_answer_parts = []
-        if pii_ctx:
-            # Sentence-buffered unmasking (see infrastructure/pii/streaming.py) — a
-            # [[[PERSON_0]]] token can straddle two raw deltas, so we can't unmask per-token.
-            for chunk in buffer_and_unmask_stream(
-                streaming_response.response_gen, get_pii_service(), pii_ctx.token_mapping, context_id=session_id
-            ):
-                full_answer_parts.append(chunk)
-                yield f"event: token\ndata: {json.dumps({'token': chunk})}\n\n"
-        else:
-            for token in streaming_response.response_gen:
-                full_answer_parts.append(token)
-                yield f"event: token\ndata: {json.dumps({'token': token})}\n\n"
-        full_answer = "".join(full_answer_parts)
-
-        # Sources shown to the user must be unmasked, even though the LLM saw masked context
-        source_nodes = (
-            _unmask_source_nodes(streaming_response.source_nodes, pii_ctx.token_mapping)
-            if pii_ctx
-            else streaming_response.source_nodes
-        )
-
-        # After streaming completes, send sources
-        sources = extract_sources(
-            source_nodes,
-            include_chunks=include_chunks,
-            dedupe_by_document=not include_chunks,
-        )
-
-        if pii_ctx:
-            # Output guardrail (audit-only for streaming: tokens are already on the
-            # wire by the time we can scan the full answer, so we can't block here).
-            pii_config = get_pii_config()
-            if pii_config.output_guardrails.enabled:
-                leaked = get_pii_service().scan_for_leaked_pii(full_answer, context_id=session_id)
-                if leaked:
-                    logger.warning(f"[PII] Output guardrail: {len(leaked)} PII entities detected in streamed response")
-            pii_ctx.real_memory.put(ChatMessage(role=MessageRole.USER, content=query_text))
-            pii_ctx.real_memory.put(ChatMessage(role=MessageRole.ASSISTANT, content=full_answer))
-
-        citations = None
-        if include_chunks:
-            try:
-                from infrastructure.config.models_config import get_models_config
-
-                models_config = get_models_config()
-                if models_config.eval.citation_format == "numeric":
-                    citations = extract_numeric_citations(full_answer, sources)
-            except Exception:
-                citations = None
-        logger.info(f"[QUERY_STREAM] Streaming complete - {len(sources)} sources")
-
-        # Update session metadata (non-temporary sessions only)
-        if update_session_metadata and not is_temporary:
-            touch_session(session_id)
-
-            # Auto-generate title from first user message if needed
-            metadata = get_session_metadata(session_id)
-            if metadata and metadata.title == "New Chat":
-                title = generate_session_title(query_text)
-                update_session_title(session_id, title)
-
-        yield f"event: sources\ndata: {json.dumps({'sources': sources, 'citations': citations, 'session_id': session_id})}\n\n"
-
-        # Send done event
-        yield f"event: done\ndata: {{}}\n\n"
-
-    except Exception as e:
-        logger.error(f"[QUERY_STREAM] Error during streaming: {str(e)}")
-        yield f"event: error\ndata: {json.dumps({'error': str(e)})}\n\n"
-
-
 async def query_rag_stream_async(
     query_text: str,
     session_id: str,
@@ -1546,10 +1184,8 @@ async def query_rag_stream_async(
     update_session_metadata: bool = True,
 ) -> AsyncGenerator[str, None]:
     """
-    Async variant of query_rag_stream(): awaits chat_engine.astream_chat()
-    directly and iterates response.async_response_gen(), instead of running
-    the sync generator in a thread with a queue bridge. Same SSE event shape
-    as query_rag_stream().
+    Answer a query as Server-Sent Events: `token` per token, then `sources`
+    (with citations and metrics) and `done`, or `error`.
     """
     from services.session import touch_session_async, get_session_metadata_async, update_session_title_async
     from services.session_titles import generate_session_title
@@ -1561,14 +1197,13 @@ async def query_rag_stream_async(
         time_to_first_token_ms: float | None = None
 
         config = get_inference_config()
-        pii_ctx = await _prepare_pii_masking_async(session_id, is_temporary, ensure_metadata, query_text)
+        pii_ctx = await _prepare_pii_masking(session_id, is_temporary, ensure_metadata, query_text)
         chat_engine = create_chat_engine(
             session_id,
             retrieval_top_k=config['retrieval_top_k'],
             is_temporary=is_temporary,
             ensure_metadata=ensure_metadata,
-            async_safe=True,
-            memory_override=pii_ctx.scratch_memory if pii_ctx else None,
+                memory_override=pii_ctx.scratch_memory if pii_ctx else None,
             pii_token_mapping=pii_ctx.token_mapping if pii_ctx else None,
             stage_traces=stage_traces,
         )
@@ -1652,24 +1287,3 @@ async def query_rag_stream_async(
     except Exception as e:
         logger.error(f"[QUERY_STREAM] Error during async streaming: {str(e)}")
         yield f"event: error\ndata: {json.dumps({'error': str(e)})}\n\n"
-
-
-# ============================================================================
-# BACKWARD COMPATIBILITY
-# ============================================================================
-
-def refresh_bm25_retriever() -> None:
-    """No-op for backward compatibility. pg_textsearch BM25 index refreshes automatically."""
-    logger.debug("[HYBRID] refresh_bm25_retriever called - pg_textsearch handles this automatically")
-    pass
-
-
-def initialize_bm25_retriever(similarity_top_k: int = 10):
-    """No-op for backward compatibility. pg_textsearch BM25 is used instead."""
-    logger.debug("[HYBRID] initialize_bm25_retriever called - pg_textsearch handles this automatically")
-    return None
-
-
-def get_bm25_retriever():
-    """No-op for backward compatibility."""
-    return None

@@ -51,7 +51,7 @@ Operator-facing procedure (deploying, configuring, tuning, running evals) lives 
 
 ### Docker Build
 - Dockerfile uses `--index-strategy unsafe-best-match` for PyTorch CPU index resolution
-- Includes gcc, g++, make for pystemmer compilation (sentence-transformers dep)
+- Includes gcc, g++, make for packages without a wheel
 
 ### Integration Tests
 - **No separate test-runner service** — tests reuse the `rag-server` service definition to avoid config drift (env, secrets, volumes, networks)

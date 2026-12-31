@@ -8,7 +8,7 @@ when pii.enabled is true.
 """
 
 import logging
-from typing import AsyncIterator, Iterator
+from typing import AsyncIterator
 
 from .service import PIIMaskingService, TokenMapping
 
@@ -34,32 +34,13 @@ def _unmask_chunk(service: PIIMaskingService, chunk: str, token_mapping: TokenMa
     return service.unmask(chunk, token_mapping, context_id=context_id).unmasked_text
 
 
-def buffer_and_unmask_stream(
-    tokens: Iterator[str],
-    service: PIIMaskingService,
-    token_mapping: TokenMapping,
-    context_id: str | None = None,
-) -> Iterator[str]:
-    """Wrap a masked-token stream, yielding unmasked text in sentence-sized flushes."""
-    buffer = ""
-    for token in tokens:
-        buffer += token
-        boundary = _find_boundary(buffer)
-        while boundary is not None:
-            chunk, buffer = buffer[:boundary], buffer[boundary:]
-            yield _unmask_chunk(service, chunk, token_mapping, context_id)
-            boundary = _find_boundary(buffer)
-    if buffer:
-        yield _unmask_chunk(service, buffer, token_mapping, context_id)
-
-
 async def buffer_and_unmask_stream_async(
     tokens: AsyncIterator[str],
     service: PIIMaskingService,
     token_mapping: TokenMapping,
     context_id: str | None = None,
 ) -> AsyncIterator[str]:
-    """Async variant of buffer_and_unmask_stream."""
+    """Wrap a masked-token stream, yielding unmasked text in sentence-sized flushes."""
     buffer = ""
     async for token in tokens:
         buffer += token

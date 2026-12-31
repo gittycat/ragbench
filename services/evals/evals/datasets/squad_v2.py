@@ -57,7 +57,6 @@ class SquadV2Loader(BaseDatasetLoader):
         split: str = "test",
         max_samples: int | None = None,
         seed: int | None = None,
-        unanswerable_ratio: float | None = None,
     ) -> EvalDataset:
         """Load SQuAD v2 dataset.
 
@@ -65,7 +64,6 @@ class SquadV2Loader(BaseDatasetLoader):
             split: Which split to load (train, validation)
             max_samples: Maximum samples to load
             seed: Random seed for sampling
-            unanswerable_ratio: Target ratio of unanswerable questions (None = natural)
 
         Returns:
             EvalDataset with loaded questions
@@ -84,12 +82,7 @@ class SquadV2Loader(BaseDatasetLoader):
             if question:
                 all_questions.append(question)
 
-        # Balance unanswerable ratio if requested
-        if unanswerable_ratio is not None:
-            all_questions = self._balance_unanswerable(
-                all_questions, unanswerable_ratio, max_samples, seed
-            )
-        elif max_samples and len(all_questions) > max_samples:
+        if max_samples and len(all_questions) > max_samples:
             all_questions = self._rng(seed).sample(all_questions, max_samples)
 
         logger.info(
@@ -187,37 +180,3 @@ class SquadV2Loader(BaseDatasetLoader):
             return Difficulty.MEDIUM
         else:
             return Difficulty.EASY
-
-    def _balance_unanswerable(
-        self,
-        questions: list[EvalQuestion],
-        target_ratio: float,
-        max_samples: int | None,
-        seed: int | None,
-    ) -> list[EvalQuestion]:
-        """Balance the ratio of unanswerable questions."""
-        rng = self._rng(seed)
-
-        answerable = [q for q in questions if not q.is_unanswerable]
-        unanswerable = [q for q in questions if q.is_unanswerable]
-
-        if not answerable or not unanswerable:
-            return questions
-
-        # Calculate target counts
-        total = max_samples or len(questions)
-        target_unanswerable = int(total * target_ratio)
-        target_answerable = total - target_unanswerable
-
-        # Sample to achieve target ratio
-        sampled_unanswerable = rng.sample(
-            unanswerable, min(target_unanswerable, len(unanswerable))
-        )
-        sampled_answerable = rng.sample(
-            answerable, min(target_answerable, len(answerable))
-        )
-
-        result = sampled_answerable + sampled_unanswerable
-        rng.shuffle(result)
-
-        return result

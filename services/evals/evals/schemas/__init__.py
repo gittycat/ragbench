@@ -23,7 +23,6 @@ from evals.schemas.results import (
     MetricGroup,
     Scorecard,
     WeightedScore,
-    ParetoPoint,
     ConfigSnapshot,
     EvalRun,
 )
@@ -50,7 +49,6 @@ __all__ = [
     "MetricGroup",
     "Scorecard",
     "WeightedScore",
-    "ParetoPoint",
     "ConfigSnapshot",
     "EvalRun",
 ]

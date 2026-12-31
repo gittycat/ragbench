@@ -62,14 +62,6 @@ export function toggleSidebar() {
 	sidebarOpen.update((open) => !open);
 }
 
-export function closeSidebar() {
-	sidebarOpen.set(false);
-}
-
-export function openSidebar() {
-	sidebarOpen.set(true);
-}
-
 export function triggerSessionRefresh() {
 	sessionRefreshTrigger.update((n) => n + 1);
 }

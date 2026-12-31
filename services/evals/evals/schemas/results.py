@@ -49,8 +49,6 @@ class Scorecard:
     Attributes:
         metrics: All computed metrics
         by_group: Metrics organized by group
-        by_domain: Metrics broken down by domain (if applicable)
-        by_query_type: Metrics broken down by query type (if applicable)
         notes: Config-driven caveats about this scorecard — e.g. a metric group
             that was skipped entirely, or one that ran but is hobbled by another
             setting. A skipped group leaves no metrics behind to explain itself,
@@ -59,8 +57,6 @@ class Scorecard:
 
     metrics: list[MetricResult] = field(default_factory=list)
     by_group: dict[MetricGroup, list[MetricResult]] = field(default_factory=dict)
-    by_domain: dict[str, list[MetricResult]] = field(default_factory=dict)
-    by_query_type: dict[str, list[MetricResult]] = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
 
     def get_metric(self, name: str) -> MetricResult | None:
@@ -100,37 +96,6 @@ class WeightedScore:
     weights: dict[str, float] = field(default_factory=dict)
     contributions: dict[str, float] = field(default_factory=dict)
     objectives: dict[str, float] = field(default_factory=dict)
-
-    def explain(self) -> str:
-        """Generate a human-readable explanation of the score."""
-        lines = [f"Weighted Score: {self.score:.3f}"]
-        lines.append("Contributions:")
-        for name, contrib in sorted(
-            self.contributions.items(), key=lambda x: -x[1]
-        ):
-            weight = self.weights.get(name, 0)
-            lines.append(f"  {name}: {contrib:.3f} (weight: {weight:.2f})")
-        return "\n".join(lines)
-
-
-@dataclass
-class ParetoPoint:
-    """A point on the Pareto frontier for multi-objective optimization.
-
-    Attributes:
-        run_id: ID of the evaluation run
-        config_name: Human-readable config description
-        objectives: Objective name -> value mapping
-        is_dominated: Whether this point is dominated by another
-        dominates: List of run IDs this point dominates
-    """
-
-    run_id: str
-    config_name: str
-    objectives: dict[str, float] = field(default_factory=dict)
-    is_dominated: bool = False
-    dominates: list[str] = field(default_factory=list)
-
 
 @dataclass
 class ConfigSnapshot:
@@ -204,11 +169,6 @@ class EvalRun:
     question_count: int = 0
     error_count: int = 0
     metadata: dict[str, Any] = field(default_factory=dict)
-
-    @property
-    def is_complete(self) -> bool:
-        """Check if the run has completed."""
-        return self.completed_at is not None
 
     @property
     def success_rate(self) -> float:

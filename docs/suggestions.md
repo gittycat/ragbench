@@ -1073,10 +1073,8 @@ shared store (e.g. Postgres, SSM Parameter Store) is a real design change.
 **Status.** Open.
 
 ### 7.2 No database migrations run
-**What.** `alembic.ini` exists (`services/rag_server/alembic.ini`) and
-`services/rag_server/infrastructure/database/migrations/versions/` exists, but the
-versions directory is empty and nothing in the justfile or any compose file calls
-`alembic upgrade`. The schema is created entirely by
+**What.** There is no migration tool. (An unused Alembic scaffold was removed on
+2026-12-31.) The schema is created entirely by
 `services/postgres/init.sql` on the container's first boot.
 **Why it matters.** The AWS demo bakes a golden AMI with the database already
 initialized. A schema change against that AMI has no migration path — `init.sql`
@@ -1084,9 +1082,7 @@ only runs once, on an empty volume — so it requires a re-bake rather than a
 migration run.
 **Effort.** M — would need both an actual migration authoring workflow and a way
 to run it against the baked AMI's database.
-**Where.** `services/rag_server/alembic.ini`,
-`services/rag_server/infrastructure/database/migrations/versions/`,
-`services/postgres/init.sql`.
+**Where.** `services/postgres/init.sql`.
 **Status.** Open.
 
 ### 7.3 No backups

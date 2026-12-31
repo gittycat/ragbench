@@ -46,94 +46,33 @@ export function metricDescription(name: string): string | undefined {
 	return undefined;
 }
 
-// ============================================================================
-// Pipeline stage guidance — for the Overview tab's diagram + stage detail panel.
-// ============================================================================
+const LLM_TIP =
+	'Low faithfulness/correctness → try a stronger LLM, fewer but more relevant chunks, or prompt tuning. Low citation precision → prompt tuning or a stronger LLM. Abstention errors → tune the abstention prompt/thresholds.';
 
-export type StageId = 'documents' | 'chunking' | 'embedding' | 'hybrid_search' | 'rerank' | 'llm';
-
-export interface StageInfo {
-	title: string;
-	description: string;
-	whatItDoes: string;
-	ifWeak: string;
-}
-
-export const STAGE_INFO: Record<StageId, StageInfo> = {
-	documents: {
-		title: 'Documents',
-		description: 'The source corpus that gets parsed, chunked and indexed.',
-		whatItDoes:
-			'Uploaded files are parsed (Docling), split into chunks, and stored alongside their vector and BM25 index entries.',
-		ifWeak:
-			'Retrieval can only find what was ingested well — check for parsing failures, missing documents, or chunks that are too coarse/fine for your questions.'
-	},
-	chunking: {
-		title: 'Chunking + Contextual Retrieval',
-		description: 'How documents are split into chunks, optionally prefixed with LLM-generated context.',
-		whatItDoes:
-			'Each chunk can be prepended with a short LLM-written summary of where it sits in the document, so isolated chunks retain surrounding context before embedding.',
-		ifWeak:
-			'If retrieval misses relevant chunks, try enabling contextual retrieval, or tune chunk size/overlap so chunks are self-contained without being too large.'
-	},
-	embedding: {
-		title: 'Embedding',
-		description: 'Converts chunk text into vectors for semantic (similarity) search.',
-		whatItDoes:
-			'An embedding model turns each chunk (and each query) into a dense vector, stored in the document_chunks table in Postgres (pgvector) and indexed with pgvectorscale StreamingDiskANN.',
-		ifWeak:
-			'Low retrieval recall/relevance can mean the embedding model is too weak for your domain — try a stronger or domain-tuned embedding model.'
-	},
-	hybrid_search: {
-		title: 'Hybrid Search',
-		description: 'Combines keyword search (BM25) with vector similarity search via reciprocal rank fusion.',
-		whatItDoes:
-			'BM25 catches exact keyword/term matches that embeddings can miss; RRF fuses the two ranked lists into one.',
-		ifWeak:
-			'If recall/precision is low, try enabling hybrid search (if off), raising retrieval top-k, or tuning the RRF k parameter.'
-	},
-	rerank: {
-		title: 'Rerank',
-		description: 'A cross-encoder re-scores the retrieved chunks for tighter relevance ordering before the LLM sees them.',
-		whatItDoes:
-			'Takes the top-k retrieved chunks and reorders/truncates them to a smaller, higher-precision final set.',
-		ifWeak:
-			'If precision is low despite good retrieval, try enabling reranking, a stronger reranker model, or reducing final top-n to cut noise.'
-	},
-	llm: {
-		title: 'LLM Answer',
-		description: 'The LLM reads the retrieved context and produces the final answer, with citations.',
-		whatItDoes:
-			'Generates the answer from the query plus retrieved chunks, deciding what to cite and when to abstain.',
-		ifWeak:
-			'Low faithfulness/correctness → try a stronger LLM, fewer but more relevant chunks, or prompt tuning. Low citation precision → prompt tuning or a stronger LLM. Abstention errors → tune the abstention prompt/thresholds.'
-	}
+/** What to try when a metric group scores badly. */
+export const GROUP_TIPS: Record<string, string> = {
+	retrieval:
+		'If recall/precision is low, try enabling hybrid search (if off), raising retrieval top-k, or tuning the RRF k parameter.',
+	generation: LLM_TIP,
+	citation: LLM_TIP,
+	groundedness: LLM_TIP,
+	abstention: LLM_TIP
 };
 
 // ============================================================================
 // Panel-level help text — one or two sentences, written for someone new to RAG evals.
 // ============================================================================
 
-export const PANEL_DESCRIPTIONS = {
+const PANEL_DESCRIPTIONS = {
 	weighted_score:
 		'A single headline number combining quality, latency and cost objectives by their configured weights — higher is better.',
-	cost_speed: 'What each query costs in LLM tokens and how long it takes end-to-end, including the slow-tail p95 latency.',
-	config_snapshot: 'The exact models and retrieval settings used for this run, so results can be attributed to a configuration.',
-	run_meta:
-		'Tier is the eval depth (generation-only vs. full end-to-end), seed controls sample selection for reproducibility, and samples/dataset caps how many questions were drawn per dataset.',
-	trend_weighted_score: 'Headline score over time — watch for regressions after config changes.',
-	trend_faithfulness: 'How well answers stick to retrieved context over time — drops often mean a weaker LLM or noisier retrieval.',
-	trend_answer_correctness: 'Agreement with reference answers over time.',
-	trend_latency_p95: 'Slow-tail end-to-end latency over time, in seconds.',
-	trend_cost: 'Average LLM cost per query over time, in USD.',
-	compare_delta: 'Newer run (B) minus the baseline (A). Green means the change improved this metric; red means it regressed.',
-	compare_headline: 'Per-run summary of quality score, cost and speed, with deltas versus the baseline run (A).',
-	compare_quality:
-		'Full scorecard for each selected run, grouped by retrieval, generation, citation, claim grounding and abstention metrics.',
-	compare_cost_speed: 'Per-query cost and latency for each selected run, with the delta versus the baseline run (A).'
+	config_snapshot:
+		'The exact models and retrieval settings used for this run, so results can be attributed to a configuration.',
+	compare_headline:
+		'Per-run summary of quality score, cost and speed, with deltas versus the baseline run (A).'
 };
 
-export type PanelKey = keyof typeof PANEL_DESCRIPTIONS;
+type PanelKey = keyof typeof PANEL_DESCRIPTIONS;
 
 export function panelDescription(key: PanelKey): string {
 	return PANEL_DESCRIPTIONS[key];

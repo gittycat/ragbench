@@ -2,7 +2,7 @@
 # Use Python 3.13 slim image
 FROM python:3.13-slim
 
-# Install system dependencies for docling (OCR support) and build tools (for pystemmer/BM25)
+# Install system dependencies for docling (OCR support) and a C/C++ toolchain for packages without a wheel
 # Graphics libraries needed for OpenCV (used by Docling for image processing)
 RUN apt-get update && apt-get install -y \
     tesseract-ocr \

@@ -4,7 +4,6 @@
 export const themes = ['nord', 'dim'] as const;
 export type Theme = (typeof themes)[number];
 
-export const defaultTheme: Theme = 'nord';
 export const darkTheme: Theme = 'dim';
 
 export function isValidTheme(theme: string): theme is Theme {
