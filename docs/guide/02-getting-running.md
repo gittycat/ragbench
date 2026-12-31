@@ -26,7 +26,7 @@ The checked-in `config.yml` selects:
 
 ```yaml
 active:
-  inference: gpt5-mini    # OpenAI
+  inference: gpt56-luna   # OpenAI
   embedding: qwen3-embed  # self-hosted TEI
   eval: gpt5-2            # OpenAI judge
   reranker: minilm-l6     # local cross-encoder
@@ -40,7 +40,7 @@ LLM option. For a confidential corpus, use the separate AWS private mode in
 
 Available providers are OpenAI, Anthropic, `tei` (embedding only, self-hosted),
 and `vllm` (the VPC-private AWS mode). The configured generation models include
-`gpt5-mini`, `gpt56-luna`, `claude-haiku`, `claude-sonnet`, `claude-opus`, and
+`gpt56-luna`, `claude-haiku`, `claude-sonnet`, `claude-opus`, and
 the AWS-mode-only `qwen35-9b`.
 
 The only configured embedding model is `qwen3-embed` (`tei`, self-hosted), plus

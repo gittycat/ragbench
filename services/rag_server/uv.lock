@@ -1338,42 +1338,41 @@ wheels = [
 
 [[package]]
 name = "llama-index-llms-anthropic"
-version = "0.10.4"
+version = "0.13.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anthropic", extra = ["bedrock", "vertex"] },
     { name = "llama-index-core" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/c2/9d/4dc2122a9973c689c1de1c5ecafc09d1bee872bc7d88be2a1d9246fdda3d/llama_index_llms_anthropic-0.10.4.tar.gz", hash = "sha256:24d0a37c8e32e92fa6842af1efc49c312ce38387256b8b35c1f4b88836d99be0", size = 14140, upload-time = "2025-12-23T20:25:43.22Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/da/99/b918c16ef00c14a48c32995f061dd4b06f0f3d860ce8be3913930d064956/llama_index_llms_anthropic-0.13.2.tar.gz", hash = "sha256:05753e24d8bc9ad4a2f19cbbbd07d9286fa791f051d1489b6a0c1872b4c56261", size = 16373, upload-time = "2026-12-21T21:43:59.402Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/11/76/bbe316c8389bbe58c7527d203c8adb829a60c82ab9c4824658621b6a9ac0/llama_index_llms_anthropic-0.10.4-py3-none-any.whl", hash = "sha256:d5e721ad188a27d1491f073941d5830b069640752dd9136f4683ac03c3ff89e4", size = 14594, upload-time = "2025-12-23T20:25:42.177Z" },
+    { url = "https://files.pythonhosted.org/packages/04/9f/2750ba468f5d03a8fceb4e501c6b00061c90e2e4e6d31ea5db5cc62e8a2c/llama_index_llms_anthropic-0.13.2-py3-none-any.whl", hash = "sha256:11753682af16c0783c849da1fbe788d34a402b2210fe6d90270177ab8758dbdb", size = 16800, upload-time = "2026-12-21T21:43:58.541Z" },
 ]
 
 [[package]]
 name = "llama-index-llms-openai"
-version = "0.6.12"
+version = "0.9.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "llama-index-core" },
     { name = "openai" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/fa/71/fcede4077837a94ee35452507a21364643ddcb6db7dfbafb54ff235b381b/llama_index_llms_openai-0.6.12.tar.gz", hash = "sha256:9b8b1d7435983f974f7b45f79428361bfdb68c622541205392bf8f0fea179bae", size = 25681, upload-time = "2025-12-16T02:54:25.779Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/05/8a/5639e07c2c7b8c5386cc40743b4db07b217e0d5f781ba3794a53db615a5c/llama_index_llms_openai-0.9.1.tar.gz", hash = "sha256:b64dc0680d27dd99322c3bd81b670ca063ac86654fabbcde381152a88e5b2e5c", size = 27961, upload-time = "2026-12-02T20:08:29.962Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/fa/8b/67a373e5cbf44c1ccf4f46ac25be3bba249bf4b51f050a92c4e07cb7eb08/llama_index_llms_openai-0.6.12-py3-none-any.whl", hash = "sha256:1e9477a03fa87c73904ffb5b851ce9e776c24cb5ef9145394e27f2f926f14578", size = 26695, upload-time = "2025-12-16T02:54:24.648Z" },
+    { url = "https://files.pythonhosted.org/packages/43/0c/25dc53e52643800479dae7e67e0f1e5cac0935e6eac3879a97770bef879c/llama_index_llms_openai-0.9.1-py3-none-any.whl", hash = "sha256:151141f81982b326e5a6f1195e75e14728b70b76bf87ef6e2287e3fb6dce9cad", size = 28986, upload-time = "2026-12-02T20:08:29.207Z" },
 ]
 
 [[package]]
 name = "llama-index-llms-openai-like"
-version = "0.5.3"
+version = "0.9.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "llama-index-core" },
     { name = "llama-index-llms-openai" },
-    { name = "transformers" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/9b/fd/aed635d298380cfdc84a4e475a8367d8fcdd4677cd8914de2f495edea28d/llama_index_llms_openai_like-0.5.3.tar.gz", hash = "sha256:84bdfc88bb5d9ea806bdd1be4b4378357781c0637c78c548242aac857f165090", size = 4993, upload-time = "2025-09-28T23:48:26.659Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c4/fa/b2aa93945578d2e773699a3eeb2d4e5baa1f644778b005a6be404ae0a2f6/llama_index_llms_openai_like-0.9.0.tar.gz", hash = "sha256:ea0437f81da9f242e054aa2e3529f585dc06b44446139d6f4f790f6c1d7a2d47", size = 5378, upload-time = "2026-11-14T02:18:35.628Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/aa/22/3d15a3f0f2c4befecb8e7a81a4a0bbd3121f567b22b9ac34817ecf15a155/llama_index_llms_openai_like-0.5.3-py3-none-any.whl", hash = "sha256:9ef2374916427e1a21db0ea5f624056fb323e13308c6722b3de0384dfecd467b", size = 4689, upload-time = "2025-09-28T23:48:25.557Z" },
+    { url = "https://files.pythonhosted.org/packages/29/5b/98298de4291e6d6b27d55240d0ec944bfcbd9440c882b8afa4e1d45e05ef/llama_index_llms_openai_like-0.9.0-py3-none-any.whl", hash = "sha256:4e86a1d842cfc569948ee2b083d1c4b7d2fe325c9112ec681987b269c1dc4841", size = 6604, upload-time = "2026-11-14T02:18:34.674Z" },
 ]
 
 [[package]]
@@ -2609,8 +2608,8 @@ requires-dist = [
     { name = "llama-index-core", specifier = ">=0.14.4" },
     { name = "llama-index-embeddings-openai", specifier = ">=0.6.0" },
     { name = "llama-index-embeddings-text-embeddings-inference", specifier = ">=0.5.0" },
-    { name = "llama-index-llms-anthropic", specifier = ">=0.6.0" },
-    { name = "llama-index-llms-openai", specifier = ">=0.3.0" },
+    { name = "llama-index-llms-anthropic", specifier = ">=0.13.2" },
+    { name = "llama-index-llms-openai", specifier = ">=0.9.1" },
     { name = "llama-index-llms-openai-like", specifier = ">=0.5.3" },
     { name = "llama-index-node-parser-docling", specifier = ">=0.1.0" },
     { name = "llama-index-postprocessor-sbert-rerank", specifier = ">=0.4.0" },

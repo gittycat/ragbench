@@ -6,7 +6,7 @@ not an extension of a laptop setup.
 
 | Mode | Inference | Judge | Confidential corpus |
 |---|---|---|---|
-| Laptop Compose | OpenAI `gpt-5-mini` | OpenAI `gpt-5.2` | Refused by the data-policy gate |
+| Laptop Compose | OpenAI `gpt-5.6-luna` | OpenAI `gpt-5.2` | Refused by the data-policy gate |
 | AWS private inference | `Qwen/Qwen3.5-9B` | `Qwen/Qwen3.8-27B-FP8` | Allowed inside the customer-managed VPC boundary |
 
 The demo EC2 instance remains CPU-only. `RagbenchLlmStack` starts a separate,

@@ -29,7 +29,7 @@ API keys belong in Compose secret files, not `config.yml`.
 
 ```yaml
 active:
-  inference: gpt5-mini
+  inference: gpt56-luna
 ```
 
 The inference model writes answers from retrieved context. Compare models on:

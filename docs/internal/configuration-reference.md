@@ -192,7 +192,7 @@ Three named definitions, resolved into `reranker.model` / `reranker.top_n`
 
 | key | type | default | effect |
 |---|---|---|---|
-| `active.inference` | str | `gpt5-mini` | selects `models.inference.<key>` as the live `llm` config |
+| `active.inference` | str | `gpt56-luna` | selects `models.inference.<key>` as the live `llm` config |
 | `active.embedding` | str | `qwen3-embed` | selects `models.embedding.<key>` as the live `embedding` config |
 | `active.eval` | str | `gpt5-2` | selects `models.eval.<key>` as the live `eval` model config, and is the sole source of the eval service's judge identity |
 | `active.reranker` | str | `minilm-l6` | selects `models.reranker.<key>` as the live `reranker` config |

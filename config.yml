@@ -202,7 +202,7 @@ models:
 # Active Model Selection - Specify which models to use
 # ============================================================================
 active:
-  inference: gpt5-mini
+  inference: gpt56-luna
   embedding: qwen3-embed
   eval: gpt5-2
   reranker: minilm-l6
