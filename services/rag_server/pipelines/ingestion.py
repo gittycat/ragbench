@@ -31,6 +31,7 @@ from llama_index.core.node_parser import SentenceSplitter
 from llama_index.core.schema import TextNode, MetadataMode
 
 from infrastructure.config.models_config import get_models_config
+from infrastructure.search.nodes import PROMPT_METADATA_KEYS
 from infrastructure.llm.factory import get_llm_client
 
 logger = logging.getLogger(__name__)
@@ -651,6 +652,8 @@ def add_document_metadata_to_chunks(
         node.metadata["document_id"] = document_id
         node.metadata["uploaded_at"] = uploaded_at
         node.id_ = f"{document_id}-chunk-{i}"
+        # Metadata is embedded with the text unless excluded; hashes and ids only blur the vector
+        node.excluded_embed_metadata_keys = [k for k in node.metadata if k not in PROMPT_METADATA_KEYS]
 
     logger.info(f"[METADATA] Added metadata to {len(nodes)} chunks (document_id={document_id}, uploaded_at={uploaded_at})")
     return nodes

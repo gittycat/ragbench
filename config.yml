@@ -94,7 +94,7 @@ models:
       model: Qwen/Qwen3-Embedding-0.6B
       base_url: http://tei:80
       embed_batch_size: 32
-      timeout: 60
+      timeout: 300  # Seconds per batch. On CPU a full batch of 32 chunks can take around 2 minutes
       query_instruction: "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery:"
       text_instruction: ""
       execution_boundary: customer_managed
@@ -312,8 +312,9 @@ retrieval:
   # into bigger forward passes. Against the always-on CPU `tei` container it buys
   # nothing — measured 1.01x on 160 chunks, because that container is
   # compute-bound, not round-trip-bound. Raising this will not speed up laptop
-  # ingestion; it will just queue more work inside TEI.
-  embed_concurrency: 8
+  # ingestion; it will just queue more work inside TEI until requests time out.
+  # Set it to 8 when using the GPU embedder.
+  embed_concurrency: 1
 
 # ============================================================================
 # Vector Store (pgvector + pgvectorscale StreamingDiskANN, in Postgres)

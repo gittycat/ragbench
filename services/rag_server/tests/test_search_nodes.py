@@ -62,3 +62,14 @@ def test_masking_does_not_leak_the_original_text_through_the_locator():
 
     assert "John Smith" not in masked.get_content(metadata_mode=MetadataMode.LLM)
     assert masked.node_id == node.node_id
+
+
+def test_only_the_file_name_is_embedded_with_the_chunk_text():
+    from llama_index.core.schema import MetadataMode, TextNode
+    from pipelines.ingestion import add_document_metadata_to_chunks
+
+    node = TextNode(text="Hull and armour.", metadata={"file_hash": "abc123"})
+    add_document_metadata_to_chunks([node], "doc-1", {"file_name": "ship.pdf", "path": "/tmp"})
+
+    assert node.get_content(metadata_mode=MetadataMode.EMBED) == "file_name: ship.pdf\n\nHull and armour."
+    assert node.metadata["file_hash"] == "abc123"
